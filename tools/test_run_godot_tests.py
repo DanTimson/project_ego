@@ -7,6 +7,7 @@ import importlib.util
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 
@@ -81,6 +82,52 @@ class MarkerDetectionTests(unittest.TestCase):
         self.assertTrue(RUNNER.is_requires_pack_skip(expected, output, ""))
         self.assertFalse(RUNNER.is_requires_pack_skip(other, output, ""))
         self.assertFalse(RUNNER.is_requires_pack_skip(expected, "SKIP for another reason", ""))
+
+
+class CleanImportTests(unittest.TestCase):
+    def run_case(self, cache_content, output="", expected=0):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            cache = root / ".godot"
+            cache.mkdir()
+            (cache / "stale").write_text("old")
+            (cache / "global_script_class_cache.cfg").write_text("old")
+            tests = root / "tests"
+            tests.mkdir()
+            (tests / "test_example.gd").write_text("extends SceneTree\n")
+            calls = []
+
+            def fake_run(command, timeout):
+                calls.append(command)
+                if len(calls) == 1:
+                    self.assertFalse(cache.exists())
+                    self.assertEqual(command, ["godot", "--headless", "--path", str(root), "--import"])
+                    self.assertEqual(timeout, RUNNER.COMPILE_TIMEOUT_SECONDS)
+                    if cache_content is not None:
+                        cache.mkdir()
+                        (cache / "global_script_class_cache.cfg").write_text(cache_content)
+                    return RUNNER.ProcessResult(0, "", output)
+                self.assertEqual(timeout, RUNNER.TEST_TIMEOUT_SECONDS)
+                self.assertEqual(command[-2:], ["--script", "tests/test_example.gd"])
+                return RUNNER.ProcessResult(0, "", "")
+
+            with patch.object(RUNNER, "REPOSITORY_ROOT", root), patch.object(
+                RUNNER, "locate_godot", return_value="godot"
+            ), patch.object(RUNNER, "run_process", side_effect=fake_run):
+                self.assertEqual(RUNNER.main(), expected)
+            self.assertEqual(len(calls), 2 if expected == 0 else 1)
+
+    def test_completed_import(self):
+        self.run_case("class cache")
+
+    def test_aborted_scan_even_with_cache(self):
+        self.run_case("class cache", "WARNING: Scan thread aborted...", expected=1)
+
+    def test_missing_cache(self):
+        self.run_case(None, expected=1)
+
+    def test_empty_cache(self):
+        self.run_case("", expected=1)
 
 
 if __name__ == "__main__":

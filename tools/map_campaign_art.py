@@ -8,7 +8,10 @@ import argparse
 import json
 from pathlib import Path
 
-from build_demo import mapping_references, load_source_index, prepare_minimal_asset_bundle
+if __package__:
+    from .build_demo import mapping_references, load_source_index, prepare_minimal_asset_bundle
+else:
+    from build_demo import mapping_references, load_source_index, prepare_minimal_asset_bundle
 
 UI = {
     'crystal': 'Interface:77Crystal',

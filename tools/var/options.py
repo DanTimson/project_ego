@@ -28,29 +28,53 @@ import sys
 import collections
 import statistics as st
 
-import eador_var as E
+if __package__:
+    from . import eador_var as E
+else:
+    import eador_var as E
 
 MAX_LEVEL = 20
 
 
 def level_rows(rec, lvl: int):
     v = rec.get(f"Lvl {lvl:02d} upgrades")
-    if not isinstance(v, list) or not v:
+    if v is None or v == [[0, 0]]:
         return []
+    if not isinstance(v, list) or not v:
+        raise ValueError(f"invalid upgrades level {lvl}")
     rows = v if isinstance(v[0], list) else [v]
-    return [(r[0], r[1]) for r in rows
-            if isinstance(r, list) and len(r) == 2 and r[0]]
+    if any(not isinstance(r, list) or len(r) != 2 or
+           any(type(n) is not int or n <= 0 for n in r) for r in rows):
+        raise ValueError(f"invalid upgrade pair level {lvl}")
+    return [(u, w) for u, w in rows]
 
 
 def transpose(directory: str):
     units = E.parse(f"{directory}/unit.var")
-    upg = E.parse(f"{directory}/unit_upg.var").by_index()
+    upgrades = E.parse(f"{directory}/unit_upg.var")
+    by_id = schedules(units, upgrades)
+    out = {}
+    for r in units.records:
+        name = r.get("Name")
+        if not name or name == "Пусто":
+            continue
+        if name in out:
+            raise ValueError("duplicate display name; use schedules by source index")
+        out[name] = by_id[str(r.index)]
+    return out
+
+
+def schedules(units, upgrades):
+    upg = upgrades.by_index()
+    if len(upg) != len(upgrades.records) or len(units.by_index()) != len(units.records):
+        raise ValueError("duplicate unit or upgrade index")
 
     out = {}
     for rec in units.records:
-        name = rec.get("Name")
-        if not name or name == "Пусто":
-            continue
+        for key in rec.fields:
+            if key.endswith(" upgrades") and key.startswith("Lvl "):
+                if key not in {f"Lvl {i:02} upgrades" for i in range(1, MAX_LEVEL + 1)}:
+                    raise ValueError(f"unexpected upgrade level in unit /{rec.index}")
         # option_id -> [(level, weight_added), ...]
         sched: dict[int, list] = collections.defaultdict(list)
         for lvl in range(1, MAX_LEVEL + 1):
@@ -59,7 +83,9 @@ def transpose(directory: str):
 
         options = []
         for oid, grants in sorted(sched.items()):
-            row = upg.get(oid)
+            if oid not in upg:
+                raise ValueError(f"unit /{rec.index}: missing unit_upg /{oid}")
+            row = upg[oid]
             options.append({
                 "option": oid,
                 "name": row.get("Name") if row else "?MISSING",
@@ -81,7 +107,7 @@ def transpose(directory: str):
                 total += w
             profile.append({"level": lvl, "distinct": len(seen), "weight": total})
 
-        out[name] = {"index": rec.index, "options": options, "profile": profile}
+        out[str(rec.index)] = {"index": rec.index, "options": options, "profile": profile}
     return out
 
 

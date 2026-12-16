@@ -81,7 +81,14 @@ baseline reports 356 pytest passes and 52 passing Godot scripts with one expecte
 missing-pack skip. These are historical acceptance results, not a new test run.
 Use [validation and release navigation](current/SUBSYSTEMS.md#validation-and-release)
 for current commands and [the CX-034 handoff](history/milestones/CX034_PROVINCE_CAMPAIGN.md)
-for the exact review record. Milestone 0.2 is a separate historical released
+for the exact review record. CX-035 is DONE after independent implementation
+review and corrected host gates: independent portable pytest 389 passes / nine
+skips; native Godot portable 52 passes / one expected skip, content 53 passes /
+zero skips. It adds local content discovery, snapshot preparation and execution
+workflow infrastructure, without changing gameplay semantics or runtime pack
+bytes. See [CX-035 handoff](CX035_CONTENT_INFRASTRUCTURE.md) and
+[local content guide](LOCAL_CONTENT.md). Historical source inputs remain
+required; NH is DAT-only. Milestone 0.2 is a separate historical released
 prototype (`aa0de561f53889d2465fd75c80a3a3f40c986f0d`); acceptance of later native
 milestones is not a new packaged release or a declaration of full compatibility.
 

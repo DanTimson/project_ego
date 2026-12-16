@@ -2,7 +2,7 @@
 
 ## Contract
 
-- **Class:** `NON_SEMANTIC_TOOLING`
+- **Class:** `NON_SEMANTIC_TOOLING` (choose a current executable class from `../WORK_ALLOCATION.md` §3)
 - **State:** `DRAFT`
 - **Semantic owner:** binary/governance or engine
 - **Executor:** Codex
@@ -35,7 +35,8 @@ One measurable outcome.
 
 ## Allowed inputs
 
-- Files the executor may inspect.
+- Contract, governance and index first; name relevant subsystem files and
+  explicitly permitted evidence for targeted lookup.
 
 ## Prohibited inputs
 
@@ -59,9 +60,23 @@ Expected properties:
 
 - Property one.
 
-## Escalate instead of deciding when
+## Dependencies and escalation
 
-- A semantic, expected-result, profile or architectural choice appears.
+- Identify independent workstreams, dependencies, shared invariants and any
+  stricter stop conditions.
+- Ordinary implementation design within the specification is allowed. Escalate
+  new API, semantic, expected-result, profile or architectural decisions.
+- Stop affected work and dependents, record the blocker and notify the owner.
+  Continue authorized independent work unless a shared invariant is at risk
+  or no such work remains; then stop the task.
+
+## Persistent execution ledger
+
+For substantial multi-workstream tasks, specify an ignored worktree-local ledger
+path (e.g. `.local/cxNNN/state.md`), dependency graph, progress, changed paths,
+validation results, blockers and next actions. Checkpoint after each workstream
+and before stopping; reconcile against the worktree on resumption. For smaller
+tasks, state why a separate ledger is unnecessary.
 
 ## Handoff
 

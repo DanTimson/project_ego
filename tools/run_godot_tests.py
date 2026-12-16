@@ -190,13 +190,18 @@ def main() -> int:
         "--headless",
         "--path",
         str(REPOSITORY_ROOT),
-        "--editor",
-        "--quit",
+        "--import",
     ]
     print("COMPILE clean editor scan")
     compile_result = run_process(compile_command, COMPILE_TIMEOUT_SECONDS)
     print_process_output(compile_result)
     compile_failures = failure_reasons(compile_result)
+    compile_output = f"{compile_result.stdout}\n{compile_result.stderr}"
+    if "scan thread aborted" in compile_output.lower():
+        compile_failures.append("editor filesystem scan aborted")
+    class_cache = cache / "global_script_class_cache.cfg"
+    if not class_cache.is_file() or class_cache.stat().st_size == 0:
+        compile_failures.append("missing or empty global script class cache")
     if compile_failures:
         print(f"COMPILE FAIL: {', '.join(compile_failures)}", file=sys.stderr)
         print_summary("FAIL", 0, 0, 0)

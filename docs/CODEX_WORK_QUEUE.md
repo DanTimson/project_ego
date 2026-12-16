@@ -4,7 +4,9 @@ Status: active
 Policy: `WORK_ALLOCATION.md`
 
 Codex is a bounded executor. Queue order indicates readiness, not semantic
-priority.
+priority. See [work allocation](WORK_ALLOCATION.md#3-task-classes) for historical class labels.
+Keep IN_PROGRESS while independent work continues; log blocked dependencies
+locally. Use BLOCKED when a shared invariant or missing dependency stops all work.
 
 ## States
 
@@ -55,6 +57,7 @@ priority.
 | CX-032 | `SPEC_IMPLEMENTATION` | Home castle construction, economy and recruitment | Daniel Timson | `DONE` | clean Godot gate and WSL Archer playthrough |
 | CX-033 | `SPEC_IMPLEMENTATION` | strategic factions, armies and garrisons | Daniel Timson | `DONE` | clean Godot gate and WSL defensive playthrough |
 | CX-034 | `SPEC_IMPLEMENTATION` | province economy, settlements and hero-led armies | Daniel Timson | `DONE` | clean WSL Godot gate and manual playthrough |
+| CX-035 | `NON_SEMANTIC_TOOLING` | content infrastructure and execution modernization | Daniel Timson | `DONE` | CX-034, documentation consolidation |
 
 Task contracts live in `docs/codex/tasks/`.
 
@@ -64,7 +67,7 @@ The table is the live task-state index. Task-local contracts and their closeouts
 record the frozen specification and review result; executor-era language in a
 historical handoff is not a new assignment or a current state override.
 
-CX-001–004 and CX-008–034 are DONE. CX-005–007 remain BLOCKED: CX-005 requires
+CX-001–004 and CX-008–035 are DONE. CX-005–007 remain BLOCKED: CX-005 requires
 explicit task-local activation even though its declared implementation
 dependencies are accepted; CX-006 and CX-007 retain their own dependencies and
 requirements. No task is implicitly authorized by this queue.

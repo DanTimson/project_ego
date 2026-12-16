@@ -37,6 +37,37 @@ TABLES = [
 ]
 
 
+def runtime_payload(vf):
+    name = os.path.splitext(vf.name)[0]
+    records = []
+    for r in vf.records:
+        row = {"index": r.index, "label": r.label, **r.fields}
+        if name == "unit":
+            # Keep even historically split strings byte-compatible here;
+            # corrected upgrade rows belong to the discovery view only.
+            for entry in r.entries:
+                key = entry.get("key", "")
+                if key.startswith("Lvl ") and key.endswith(" upgrades"):
+                    row[key], _ = E.parse_value(entry["raw"].partition(":")[2], legacy_spacing=True)
+            # parse() flattens the multi-line `Abilityes:` block into
+            # free-form-label int fields, so record["Abilityes"] arrives as
+            # "" and the roster's `for entry in rec.get("Abilityes", [])`
+            # silently attaches nothing. Rebuild the typed list the roster
+            # already expects, and drop the flat refs plus the now-empty
+            # marker so the ability set lives in exactly one place.
+            refs = list(E.unit_ability_refs(r))
+            for label, _ref in refs:
+                row.pop(label, None)
+            row["Abilityes"] = [{"ref_label": label, "ref": ref}
+                                for label, ref in refs]
+        records.append(row)
+    return {
+        "file": vf.name,
+        "declared_quantity": vf.declared,
+        "records": records,
+    }
+
+
 def convert(var_dir: str, pack_id: str) -> None:
     dest = os.path.join("packs", pack_id, "data")
     os.makedirs(dest, exist_ok=True)
@@ -47,27 +78,7 @@ def convert(var_dir: str, pack_id: str) -> None:
             absent.append(name)
             continue
         vf = E.parse(source)
-        records = []
-        for r in vf.records:
-            row = {"index": r.index, "label": r.label, **r.fields}
-            if name == "unit":
-                # parse() flattens the multi-line `Abilityes:` block into
-                # free-form-label int fields, so record["Abilityes"] arrives as
-                # "" and the roster's `for entry in rec.get("Abilityes", [])`
-                # silently attaches nothing. Rebuild the typed list the roster
-                # already expects, and drop the flat refs plus the now-empty
-                # marker so the ability set lives in exactly one place.
-                refs = list(E.unit_ability_refs(r))
-                for label, _ref in refs:
-                    row.pop(label, None)
-                row["Abilityes"] = [{"ref_label": label, "ref": ref}
-                                    for label, ref in refs]
-            records.append(row)
-        payload = {
-            "file": vf.name,
-            "declared_quantity": vf.declared,
-            "records": records,
-        }
+        payload = runtime_payload(vf)
         out = os.path.join(dest, "%s.json" % name)
         with open(out, "w", encoding="utf-8") as fh:
             json.dump(payload, fh, ensure_ascii=False)

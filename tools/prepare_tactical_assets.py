@@ -89,6 +89,8 @@ def read_export(archive: str, export_dir: Path, index_root: Path) -> list[tuple[
             "use an explicit index beside/above the exports"
         )
     manifest_path = export_dir / "manifest.json"
+    if manifest_path.is_symlink():
+        raise AssetPreparationError(f"manifest escapes export root via symlink: {manifest_path}")
     manifest = load_json(manifest_path)
     if manifest.get("version") != 1:
         raise AssetPreparationError(f"unsupported manifest version in {manifest_path}")
@@ -99,6 +101,7 @@ def read_export(archive: str, export_dir: Path, index_root: Path) -> list[tuple[
         raise AssetPreparationError(f"manifest assets must be an array: {manifest_path}")
 
     seen_ids: set[str] = set()
+    seen_paths: set[str] = set()
     prepared: list[tuple[str, dict[str, str]]] = []
     for position, entry in enumerate(assets):
         if not isinstance(entry, dict):
@@ -119,7 +122,14 @@ def read_export(archive: str, export_dir: Path, index_root: Path) -> list[tuple[
                 f"asset {archive}:{source_id} has unsupported type {asset_type!r}"
             )
         relative = normalize_relative_path(entry.get("path"), "asset path")
-        source_path = (export_dir / relative).resolve()
+        if relative.casefold() in seen_paths or relative.casefold() == "manifest.json":
+            raise AssetPreparationError(f"duplicate or reserved asset path: {relative}")
+        seen_paths.add(relative.casefold())
+        source_path = export_dir
+        for part in PurePosixPath(relative).parts:
+            source_path /= part
+            if source_path.is_symlink():
+                raise AssetPreparationError(f"asset escapes export root via symlink: {archive}:{source_id}")
         if not _inside(source_path, export_dir):
             raise AssetPreparationError(f"asset escapes export root: {archive}:{source_id}")
         if not source_path.is_file():

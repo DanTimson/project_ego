@@ -77,7 +77,7 @@ def unit_ability_refs(record):
 
     Identified STRUCTURALLY, by position: the `Abilityes:` block is exactly the
     fields between the `Abilityes` marker and the first `Lvl NN upgrades/loot`
-    row, in file order (which parse() preserves in `record.order`).
+    row, in file order (which parse() preserves in `record.entries`).
 
     This is what the format actually says, and it avoids the reference-table
     trap. An exclusion allowlist looks equivalent and is not: Genesis unit
@@ -89,17 +89,20 @@ def unit_ability_refs(record):
 
     Shared by xref() and tools/extract/build_pack.py so the two cannot drift.
     """
-    order = record.order
-    try:
-        start = order.index("Abilityes") + 1
-    except ValueError:
-        return
-    for k in order[start:]:
+    active = False
+    pairs = ((e["key"], e["value"]) for e in record.entries if e["kind"] == "field")
+    if not record.entries:
+        pairs = ((k, record.fields[k]) for k in record.order)
+    for k, v in pairs:
         if RE_LVL_UPGRADE.match(k):
             break
-        v = record.fields.get(k)
-        if isinstance(v, int) and v:
-            yield k, v
+        if active:
+            if type(v) is not int or v < 0:
+                raise ValueError(f"unit /{record.index}: invalid ability reference")
+            if v:
+                yield k, v
+        elif k == "Abilityes":
+            active = True
 
 
 # ---------------------------------------------------------------- values
@@ -114,9 +117,9 @@ def parse_scalar(tok: str):
     return tok
 
 
-def parse_value(raw: str):
+def parse_value(raw: str, *, legacy_spacing=False):
     """Return (value, terminated). `terminated` = the field group ended with ';'."""
-    raw = raw.rstrip(" \t")
+    raw = raw.rstrip(" \t") if legacy_spacing else raw.strip()
     terminated = raw.endswith(";")
     if terminated:
         raw = raw[:-1].rstrip(" \t")
@@ -190,6 +193,8 @@ class Record:
     label: str = ""
     fields: dict = dc_field(default_factory=dict)
     order: list = dc_field(default_factory=list)
+    entries: list = dc_field(default_factory=list)
+    raw: str = ""
 
     def get(self, key, default=None):
         return self.fields.get(key, default)
@@ -202,30 +207,39 @@ class VarFile:
     records: list
     globals: dict
     warnings: list
+    ordered_globals: list = dc_field(default_factory=list)
 
     def by_index(self):
         return {r.index: r for r in self.records}
 
 
 def parse(path: str) -> VarFile:
-    text = open(path, "rb").read().decode(ENCODING, errors="replace")
+    with open(path, "rb") as fh:
+        text = fh.read().decode(ENCODING)
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     name = os.path.basename(path)
     warnings: list[str] = []
 
-    m = RE_HEADER.search(text[:200])
-    declared = int(m.group(1)) if m else None
-
     marks = list(RE_RECORD.finditer(text))
     preamble = text[: marks[0].start()] if marks else text
 
+    m = RE_HEADER.search(preamble[:200])
+    declared = int(m.group(1)) if m else None
     globals_: dict = {}
-    for line in preamble.split("\n"):
-        line = line.strip()
-        if not line or line.startswith("Quantity:") and declared is not None:
+    ordered = []
+    for raw in preamble.splitlines(keepends=True):
+        entry = {"kind": "raw", "raw": raw}
+        ordered.append(entry)
+        line = raw.strip()
+        if not line:
+            continue
+        if line.startswith("Quantity:") and declared is not None:
+            entry.update(kind="header", key="Quantity", value=line.partition(":")[2].strip())
             continue
         sec = RE_SECTION.match(line)
         if sec:
+            entry.update(kind="section", name=sec.group(1).strip(),
+                         columns=[c.strip() for c in sec.group(2).split(",")])
             globals_.setdefault("__sections__", []).append(
                 {"name": sec.group(1).strip(), "columns": [c.strip() for c in sec.group(2).split(",")]}
             )
@@ -233,6 +247,7 @@ def parse(path: str) -> VarFile:
         f = RE_FIELD.match(line)
         if f:
             val, _ = parse_value(f.group(2))
+            entry.update(kind="field", key=f.group(1).strip(), value=val)
             globals_[f.group(1).strip()] = val
 
     records = []
@@ -240,16 +255,30 @@ def parse(path: str) -> VarFile:
         start = mk.end()
         end = marks[i + 1].start() if i + 1 < len(marks) else len(text)
         rec = Record(index=int(mk.group(1)), label=mk.group(2).strip())
+        rec.raw = text[mk.start():end]
         for grp in split_groups(text[start:end]):
             head, sep, tail = grp.partition(":")
             if not sep or "\n" in head:
                 # bare marker line (*Attitude*, Terrain_Possibility) or stray text
+                rec.entries.append({"kind": "raw", "raw": grp})
                 bare = grp.strip()
                 if bare:
                     rec.fields.setdefault("__markers__", []).append(bare[:80])
                 continue
             key = head.strip()
-            val, _ = parse_value(tail)
+            if re.fullmatch(r"Lvl \d+ upgrades", key):
+                # Validate before generic list parsing can discard empty cells.
+                if key in rec.fields or not re.fullmatch(
+                    r"\s*\(\s*[0-9]+\s*,\s*[0-9]+(?:\s*;\s*[0-9]+\s*,\s*[0-9]+)*\s*\)\s*", tail
+                ):
+                    raise ValueError(f"{name} /{rec.index}: invalid or repeated {key}")
+                val, _ = parse_value(tail)
+                if val != [[0, 0]] and any(not uid or not weight for uid, weight in val):
+                    raise ValueError(f"{name} /{rec.index}: invalid zero in {key}")
+            else:
+                # Do not reinterpret unrelated legacy fields in runtime packs.
+                val, _ = parse_value(tail, legacy_spacing=True)
+            rec.entries.append({"kind": "field", "key": key, "value": val, "raw": grp})
             if key in rec.fields:
                 # repeated key -> promote to list (happens in Abilityes-style blocks)
                 prev = rec.fields[key]
@@ -275,7 +304,7 @@ def parse(path: str) -> VarFile:
         if dupes:
             warnings.append(f"{name}: duplicate record indices {dupes[:10]}")
 
-    return VarFile(name, declared, records, globals_, warnings)
+    return VarFile(name, declared, records, globals_, warnings, ordered)
 
 
 # ---------------------------------------------------------------- schema
@@ -375,18 +404,25 @@ def xref(directory: str):
         print(f"     opcode {op:<5} used {cnt:<3}x  e.g. {names}")
 
 
+def reference_payload(vf):
+    return {
+        "file": vf.name,
+        "declared_quantity": vf.declared,
+        "globals": vf.globals,
+        "records": [{"index": r.index, "label": r.label, **r.fields} for r in vf.records],
+        "ordered_globals": vf.ordered_globals,
+        "ordered_records": [{"index": r.index, "entries": r.entries, "raw": r.raw}
+                            for r in vf.records],
+        "schema": infer_schema(vf),
+        "warnings": vf.warnings,
+    }
+
+
 def dump_json(directory: str, outdir: str):
     os.makedirs(outdir, exist_ok=True)
     for fn in sorted(f for f in os.listdir(directory) if f.endswith(".var")):
         vf = parse(os.path.join(directory, fn))
-        payload = {
-            "file": vf.name,
-            "declared_quantity": vf.declared,
-            "globals": vf.globals,
-            "records": [
-                {"index": r.index, "label": r.label, **r.fields} for r in vf.records
-            ],
-        }
+        payload = reference_payload(vf)
         dest = os.path.join(outdir, fn.replace(".var", ".json"))
         with open(dest, "w", encoding="utf-8") as fh:
             json.dump(payload, fh, ensure_ascii=False, indent=1)

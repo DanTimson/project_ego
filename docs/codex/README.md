@@ -11,6 +11,14 @@ executor.
 The task contract, not the chat prompt, is the authoritative scope. A prompt may
 point Codex to a contract but must not silently broaden it.
 
+## Execution
+
+Start with the contract, governance and `../README.md` index. Read the relevant
+subsystem next; consult targeted evidence only as needed and permitted. Use
+`../WORK_ALLOCATION.md` §3 for current classes and §5 for implementation
+discretion and escalation. Record blockers and escalate before continuing
+independent authorized work; do not bypass a whole-task stop.
+
 ## Completion handoff
 
 Every returned task must report:

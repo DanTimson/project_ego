@@ -7,11 +7,12 @@ This file is for coding agents and human contributors working on Project EGO.
 For delegated work, read the frozen task contract under `docs/codex/tasks/`,
 check its base revision and state in `docs/CODEX_WORK_QUEUE.md`, and follow the
 allowed-input and output boundaries. Read `docs/WORK_ALLOCATION.md` before
-delegating or executing implementation; it defines authority and acceptance. `docs/README.md` is the documentation index, not a mandatory
-reading list. Use `docs/current/SUBSYSTEMS.md` to locate the relevant runtime,
-verification and presentation surfaces.
+delegating or executing implementation; it defines authority and acceptance.
+Consult `docs/README.md` as an index, not a mandatory reading list.
 
-Acquire further context by task:
+Next read the relevant subsystem specification, decisions and code. Use
+`docs/current/SUBSYSTEMS.md` to locate runtime, verification and presentation
+surfaces. Consult only targeted, authorized evidence as questions arise:
 
 - Architecture or runtime changes: relevant sections of `docs/ARCHITECTURE.md`,
   `docs/STATUS.md` and the applicable canonical decision(s) linked from
@@ -159,8 +160,7 @@ Every delegated task must:
 - list authoritative inputs, allowed outputs, and explicit non-goals;
 - state whether runtime behaviour may change;
 - define acceptance commands/properties before implementation;
-- stop and escalate when a semantic choice, new expected value, profile decision,
-  or architecture decision is required;
+- define escalation conditions and identify dependent work;
 - end in reviewer inspection of the complete diff, not merely green tests.
 
 For substantial frozen-spec implementation, the preferred pattern is:
@@ -180,8 +180,11 @@ Governance-owned tasks may touch executable files only when the task is
 non-semantic and behaviour-preserving. Gameplay semantics, profile policy,
 architecture, and expected-result decisions remain engine-side or human-owned.
 
-A task that discovers a higher-risk decision is reclassified; the executor must
-not silently make the decision.
+Executors may choose ordinary implementation details inside the frozen spec.
+For new public API or other protected decisions, stop affected work and its
+dependents, record the blocker and escalate to the owner. Continue authorized
+independent work. Stop the whole task if a shared invariant is at risk or no
+such work remains (`docs/WORK_ALLOCATION.md` §5).
 
 ## Validation expectations
 

@@ -4,7 +4,12 @@ This file applies to `docs/` and its subdirectories.
 
 ## Navigation and authority
 
-`README.md` is the documentation index. Current coverage and task states belong
+After the frozen contract and governance, use `README.md` to locate the relevant
+subsystem and decisions. Consult only the authorized evidence needed for a
+specific question. Apply `WORK_ALLOCATION.md` §5 to blockers; do not resolve
+protected choices by editing a specification.
+
+Current coverage and task states belong
 in `STATUS.md` and `CODEX_WORK_QUEUE.md`; use the relevant subsystem specification
 and binding decision rather than copying current-state text into historical
 reports. Historical reports and accepted frozen records are not operational

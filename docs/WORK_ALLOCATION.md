@@ -40,8 +40,11 @@ is reviewed by the authority that owns the task.
 | `SPEC_IMPLEMENTATION` | yes, within an accepted address-free specification | specification and API already approved | engine |
 | `SEMANTIC_DECISION_REQUIRED` | prohibited as an executor task | unresolved | human or deliberation |
 
+Use only the first five classes above for new executor contracts.
 `SEMANTIC_DECISION_REQUIRED` is an escalation result, not an executable queue
-item.
+item. Historical labels `ARCHITECTURE_IMPLEMENTATION` (CX-017),
+`CORRECTNESS_HARDENING` (CX-018, CX-025) and `GOVERNANCE_HARDENING` (CX-019)
+remain as recorded. They neither grant permissions nor change past contracts.
 
 ## 4. Mandatory task contract
 
@@ -56,7 +59,7 @@ Every delegated task must name:
 - allowed output paths;
 - whether executable behaviour may change;
 - acceptance commands and expected properties;
-- escalation/stop conditions;
+- dependencies between workstreams and escalation/stop conditions;
 - required handoff summary;
 - exactly one CX-019+ `PYTHON_ORACLE:` declaration following DELIB-0008 and
   `docs/ORACLE_SCOPE.csv`.
@@ -68,13 +71,25 @@ runs the task.
 ## 5. Execution rules
 
 1. The semantic owner/reviewer freezes the contract before execution.
-2. The executor works against the named base and only inside the allowed scope.
+2. Work against the named base within scope. Start with the contract, governance
+   and documentation index, then the relevant subsystem, then only targeted
+   evidence permitted by the contract.
 3. For substantial implementation, prefer an isolated worktree so the canonical
-   checkout remains available for review and unrelated work.
+   checkout remains available for review and unrelated work. Substantial
+   multi-workstream contracts must specify an ignored persistent execution ledger
+   recording dependencies, completed and pending work, changed paths, validation
+   results, blockers and next actions. Update after each workstream and before
+   stopping or handing off; on resumption reconcile it with the actual worktree.
+   The ledger is not authority to expand scope or replace acceptance evidence.
 4. Existing tests may be repaired only when the contract defines the expected
    outcome; otherwise the task escalates.
-5. An unexpected API change, semantic ambiguity, profile choice, architectural
-   choice, or new expected value stops the task.
+5. Executors may choose ordinary implementation details (e.g. private helper
+   structure) within the frozen spec. New API, semantic, profile, architectural
+   or expected-value decisions belong to the responsible owner. For these or
+   other blockers, stop the affected work and its dependents. Record the
+   blocker, impact and decision needed; escalate to the owner. Continue only
+   authorized independent work. Stop the whole task if a shared invariant is
+   at risk or no authorized work remains. Respect stricter contract stops.
 6. The executor reports every file changed, relevant validation result, and any
    intentional unresolved boundary.
 7. The reviewer checks the complete diff against the contract—not only whether
