@@ -6,8 +6,8 @@ data
 cache
 data_old
 docs/hooks
-tools/var/out
-tools/var/var
+/tools/var/out/
+/tools/var/var/
 var.zip
 /local_assets/
 /dist/
@@ -15,7 +15,10 @@ var.zip
 .venv
 __pycache__/
 *.patch
-var
+# Private VAR directories, except repository source and synthetic fixtures.
+var/
+!/tools/var/
+!/tests/fixtures/var/
 /.local/
 /dat.zip
 /dat/
