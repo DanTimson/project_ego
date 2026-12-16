@@ -68,7 +68,11 @@ boundaries are:
 | ID | Held question | Closure owner/condition |
 |---|---|---|
 | AD-1 | Full modifier-7 parity: commander/squad eligibility, radius and stacking plus legacy provider binding/composition remain held. | DELIB-0005 resolves ownership; CX-022 partially implements live personal/unit and runtime/status normalized speed deltas. Tactical auras contribute zero; the future commander contract excludes battle-owned/nonpersistent tactical units. |
-| AD-3 | How are production action definitions composed and source-bound, including per-unit availability/magnitude and Scenario injection? | Engine + content architecture; the Python fourteen-action reference catalogue is not production truth. |
+
+AD-3 is no longer architecture-unresolved: DELIB-0004 and CX-014 establish
+profile/pack-qualified injected production composition for the accepted subset.
+The other reference actions, generic battle effects and wider executable
+coverage remain unsupported; the Python reference catalogue is not production truth.
 
 AD-4 is no longer architecture-unresolved. DELIB-0007 selected a dedicated
 profile/content-qualified resolver, and CX-016 implements its strict/default and
@@ -98,9 +102,10 @@ compatibility; Scenario construction deliberately rejects the incomplete profile
 - **`.var` schemas.** Lexical primitives are recovered and authoring tools
   exist, but startup-loader record schemas have not been extracted
   systematically.
-- **Strategic economy compatibility.** CX-033 adds native faction orchestration,
-  armies/garrisons and contested saves under its own authored policy; this does
-  not resolve original strategy, upkeep, AI or original-save compatibility.
+- **Strategic economy compatibility.** CX-033/034 add native faction orchestration,
+  armies/garrisons, exploration, province economy, settlements and heroes under
+  authored policy; this does not resolve original strategy, upkeep, AI or
+  original-save compatibility.
   Upkeep, recruitment and province-income functions are
   understood in fragments but lack normalized compatibility pseudocode and
   golden vectors.
@@ -143,9 +148,9 @@ set `action_spent`. A living unit with zero movement, an unspent action and an
 adjacent living enemy can still make its melee attack. No gameplay fix or new
 per-unit end-turn mechanic is required.
 
-IR-4 requires a deterministic regression for that exact state combination. The
-absence of that dedicated regression is a test-coverage gap, not a current
-compatibility discrepancy or evidence that movement exhaustion is terminal.
+IR-4 is `REGRESSION_ACCEPTED` in `AUDIT_LEDGER.csv`: the manual Scenario
+command regression confirms zero movement alone does not spend the action.
+This closes that test-coverage finding, not a new original-game observation.
 
 ## CX-018 residual command-result contract
 

@@ -2,7 +2,7 @@
 
 CX-029 is the completed campaign graphics milestone. Menu, map, Home and every tactical
 entry share an earth-and-gold theme and authored fallback visuals. Contested
-strategic opposition remains separate follow-up work. Campaign rules, authored
+strategic opposition was delivered later in CX-033/034. In CX-029, campaign rules, authored
 content, save format/fingerprint, tactical commands and Python oracle are unchanged.
 
 The map draws the six-province adjacency graph beneath landmarks. Owner text and
@@ -81,6 +81,6 @@ remain separate platform checks. Use the CX-028 service route in
 ## CX-030 interaction handoff
 
 CX-030 adds menu panorama motion, landmark/service feedback, authored audio
-and ordered battle playback. See [the interaction review](CX030_INTERACTION.md)
+and ordered battle playback. See [the interaction review](history/milestones/CX030_INTERACTION.md)
 for host acceptance and the normal-WSL recording command. Playback timings are
 native tuning values.

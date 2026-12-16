@@ -184,23 +184,13 @@ See `docs/PROVENANCE_AND_DATA_POLICY.md` and
 
 ### `docs/`
 
-The main navigation documents are:
-
-- `ARCHITECTURE.md` — dependency, state, profile, and evidence architecture;
-- `STATUS.md` — current implementation/compatibility coverage;
-- `FORMULAS.md` — quantitative and ordering reference;
-- `OPEN_QUESTIONS.md` — unresolved facts and contradictions;
-- `PLAYABLE_TACTICAL_SLICE.md` — current tactical integration surface;
-- `DEMO_RELEASE.md` — repeatable demo/export workflow;
-- `CONTENT_REFERENCE_MODEL.md` — content/instance identity rules;
-- `REVERSE_ENGINEERING.md` — consolidated binary-derived checkpoint;
-- `FUNCTION_MAP.csv` — address-indexed recovered-function map;
-- `COMPATIBILITY_TEST_MATRIX.md` — rule-to-test/evidence coverage;
-- `WORK_ALLOCATION.md` — semantic ownership and delegated execution;
-- `CODEX_WORK_QUEUE.md` and `codex/tasks/` — bounded executor task contracts;
-- `PUBLIC_LINEAGE_*.md/csv` — mixed-lineage/public-lineage transfer governance;
-- `observations/` — controlled observation protocols and result sheets;
-- `deliberations/` — cross-side architecture/evidence decisions.
+[Documentation navigation](README.md) classifies live specifications, research,
+evidence registries, governance and historical records. Use the
+[subsystem guide](current/SUBSYSTEMS.md) for current code/scene ownership and the
+[decision register](decisions/README.md) for binding decisions. Completed
+milestone review handoffs live under `history/milestones/`; historical paths in
+frozen records are mapped in `history/README.md`. Stable evidence/registry and
+task-contract paths remain unchanged to preserve citations and tool defaults.
 
 The task directory name `docs/codex/` is retained as a repository namespace even
 when the bounded executor is Prime Agent or another implementation agent.
@@ -235,7 +225,7 @@ It is evidence/documentation, not production runtime code.
 | recovered executable behaviour | evidence docs/function map + neutral tests/spec |
 | unresolved conflict | `OPEN_QUESTIONS.md` or a deliberation |
 | controlled original-game observation | `docs/observations/` |
-| strategic province/economy work | future `core/strategic/` modules after specification |
+| strategic province/economy work | `core/campaign/`, authored `content/campaign/`, campaign tests and accepted specification |
 | tactical UI/animation | `game/tactical/`, consuming core results/traces |
 | demo/export packaging | `game/demo/`, `tools/`, `export_presets.cfg` |
 | delegated implementation contract | `docs/codex/tasks/` + queue row |

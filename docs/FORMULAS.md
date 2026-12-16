@@ -1118,7 +1118,7 @@ New armies have zero moves in their formation round. Only the next player round
 refreshes all army and troop budgets. Objective capture in the last playable round
 wins before exhaustion; an unfinished victory round pays no extra income. Rival
 attacks suspend their cursor before payout, and resolution resumes exactly once.
-See `CX033_CONTESTED_CAMPAIGN.md` for survivor placement and full ordering.
+See [the CX-033 handoff](history/milestones/CX033_CONTESTED_CAMPAIGN.md) for survivor placement and full ordering.
 
 
 ## Native province accounting and progression (CX-034)
@@ -1159,4 +1159,4 @@ Equipment and XP preserve current strategic life. Composed definitions are pinne
 when an encounter opens; temporary tactical status/resources remain battle-owned.
 A site win pays its authored reward once; a negotiated site pays no reward/XP.
 A neutral tribute capture uses ordinary capture stability and spends one move.
-`CX034_PROVINCE_CAMPAIGN.md` records authored values and verification targets.
+[The CX-034 handoff](history/milestones/CX034_PROVINCE_CAMPAIGN.md) records authored values and verification targets.

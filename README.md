@@ -1,7 +1,7 @@
 # Project EGO
 
 Project EGO is an independent, data-driven reimplementation and extension
-platform for **Eador: Genesis** combat and content systems. Genesis and native
+platform for **Eador: Genesis** combat, campaign and content systems. Genesis and native
 rules are executable profiles. New Horizons profile/content identity and routing
 exist, but New Horizons rules compatibility is incomplete and Scenario
 construction deliberately rejects that profile.
@@ -17,65 +17,54 @@ the evidence and data policy.
 
 ## Current state
 
-Project EGO is no longer only a headless rules prototype. The repository now
-contains a **playable tactical vertical slice** backed by the same deterministic
-core used by the oracle and headless tests. Milestone 0.2 remains the mixed
-research/prototype lineage at G0; it is not a stable community API or a complete
-Eador battle implementation.
+The accepted development baseline is CX-034. Project EGO now has a playable
+native strategic and tactical campaign foundation, not only a headless combat
+prototype. Implemented surfaces include:
 
-Implemented or substantially integrated:
+- deterministic tactical combat, side/round scheduling, movement, melee,
+  counterattack, ranged attacks, typed statuses and bounded activated-action
+  composition;
+- a standalone battle, Ford/Watchpost campaign, native strategic campaign,
+  contested faction campaign, and province exploration/hero mode;
+- authored economy, construction, recruitment, persistent armies, garrisons,
+  heroes, XP, equipment, sites and tribute; distinct strategic checkpoint slots;
+- local resource resolution, authored fallback art and audio, responsive
+  presentation and ordered battle playback;
+- profile-qualified content identity and scenario injection, with an independent
+  selective Python oracle, portable fixtures and local-content test tiers.
 
-- deterministic Python and GDScript rule paths with scenario/trace parity;
-- ordinary melee, counterattack, ranged attack, defence, stamina, wound, morale,
-  charge, and action-terminal mechanics;
-- modifiers, auras, and first-class runtime statuses with stable stacking,
-  resistance, and explicit manipulation semantics;
-- typed execution plans for Crushing Blow and Shield Bash; the other twelve
-  represented actions are unsupported;
-- battlefield coordinates, occupancy, pathfinding, movement, and side/round
-  scheduling;
-- content packs, profile routing, opaque opcode bindings, and strict
-  battle-instance/content identity;
-- a playable tactical Godot scene with mouse routing, responsive layout, local
-  asset resolution, and committed fallback presentation;
-- released Milestone 0.2 public/private demo packaging with a verified pair
-  manifest and deterministic repackaging of a fixed Godot payload; independent
-  PCK export byte reproducibility is not claimed;
-- reverse-engineering evidence, function maps, compatibility matrices, and
-  deterministic fixtures.
+These are bounded implementation claims. Native strategic economy, progression
+and rival policy are not recovered Genesis/NH rules. The production action
+composition path supports a limited typed subset, not every reference action or
+all spell/effect families. Exact legacy RNG sequencing, automatic timed-status
+lifecycle, large-unit footprints, wider content coverage and original strategic
+and AI compatibility remain incomplete. Milestone 0.2 is a historical released
+prototype; later accepted development work does not by itself constitute another
+packaged release or a stable community API.
 
-The represented fourteen-action list is a hand-authored Python/reference
-catalogue, not a production ContentPack catalogue loader or production truth.
-Production action-definition composition, source binding, per-unit availability
-and magnitude, and Scenario injection remain unresolved. Likewise, recovered
-level-up/reference rules do not yet have a completed playable GDScript consumer.
-
-Important remaining work includes:
-
-- exact legacy PRNG call ordering and reseed lifecycle;
-- exact timed-status automatic tick/expiry boundaries;
-- incomplete battle-action/effect and modifier dictionaries;
-- remaining lifecycle boundaries including automatic status timing, strategy
-  writeback, corpses, rewards, and wider battle effects;
-- large-unit footprint and several observation-backed edge cases;
-- tactical AI and the strategic layer;
-- broader presentation fidelity and original-style UI work.
-
-The precise compatibility boundary changes frequently. See
-[docs/STATUS.md](docs/STATUS.md) and
-[docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md) rather than relying on this
-summary for individual mechanics.
+Start with [the documentation index](docs/README.md),
+[current coverage](docs/STATUS.md) and [the subsystem guide](docs/current/SUBSYSTEMS.md)
+for the relevant implementation and test boundaries.
 
 ## Quick start
 
 The repository root is the Godot project root. The current engine baseline is
 Godot 4.3.
 
-Launch the playable tactical slice:
+Launch the menu or a direct development scene:
 
 ```sh
+godot --path .
+# Standalone hot-seat tactical scene:
 godot --path . game/tactical/tactical_main.tscn
+# Latest province exploration and hero mode:
+godot --path . game/campaign/province_main.tscn
 ```
+
+The menu path for the latest mode is Strategic Campaign → Campaign → Province
+exploration & heroes. Earlier campaign modes remain selectable; see the
+[subsystem guide](docs/current/SUBSYSTEMS.md#strategic-campaigns) for checkpoint
+boundaries and [the latest accepted playthrough](docs/history/milestones/CX034_PLAYTHROUGH.md).
 
 The public repository is designed to remain runnable without redistributing
 original Eador assets. Committed project-owned fallback visuals support the
@@ -127,8 +116,9 @@ tools / local data
 tests exercise oracle, core, and integration boundaries
 ```
 
-`core/` must never reference `game/`. The Python oracle is a permanent
-compatibility implementation rather than disposable test tooling.
+`core/` must never reference `game/`. The Python oracle is a permanent selective
+compatibility/reference layer, not a second full production runtime by default
+(DELIB-0008).
 
 Repository map:
 
@@ -163,7 +153,7 @@ Binary evidence is version-specific. Candidate names remain provisional until
 supported by data or localization, and unresolved behavior stays explicitly
 open rather than being filled in from architectural convenience.
 
-Useful references:
+Useful references (see [the categorized documentation index](docs/README.md) for the full inventory):
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [Current status](docs/STATUS.md)

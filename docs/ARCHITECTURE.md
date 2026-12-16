@@ -272,7 +272,7 @@ attacker flag controls initiative. The existing tactical policy accepts an optio
 side for NPC contests; existing callers retain Crimson defaults. Completed results
 validate all participants before one strategic publication. Player attacks support
 abandon/retry; defense requires a result or explicit concession. Survivor placement,
-concession, balance and exact transition order are in `CX033_CONTESTED_CAMPAIGN.md`.
+concession, balance and exact transition order are in [the CX-033 handoff](history/milestones/CX033_CONTESTED_CAMPAIGN.md).
 
 `game/campaign/contested_main.tscn` has graph-independent map, army selection,
 individual transfer/formation, services, defense/concession and explicit checkpoint
@@ -282,6 +282,26 @@ service chronology, formation rounds and spent troop/army budgets, through the
 existing atomic store. Pending tactical and rival states cannot save. Original
 native entry, slot and v1/v2 reconstruction stay available. These are native
 strategic rules, with no expansion of original compatibility or Python scope.
+
+## Province campaign extension (CX-034)
+
+`ContestedCampaign.create` selects the authored province extension. The
+`core/campaign/province_campaign.gd` model, province validation/checkpoint modules and
+`content/campaign/province_campaign.gd` own the added knowledge, economy,
+settlement, hero and site state. The same campaign encounter and rival cursor
+serve the production command path; faction views redact unknown information
+before either UI or rival policy consumes it. Presentation does not supply
+mechanical values. Native rules and exact authored values are documented in the
+[CX-034 handoff](history/milestones/CX034_PROVINCE_CAMPAIGN.md).
+
+`game/campaign/province_main.tscn` uses its own `user://province_campaign.json`
+version-4 checkpoint. A bounded journal of accepted strategic commands and
+completed tactical inputs is replayed through production guards into a separate
+model before exact state/journal comparison and publication. Saves occur only
+on the quiescent map, including a terminal map; unfinished encounters and
+pending rival resolution do not serialize. Earlier modes and save slots remain
+separate. No original-game economy, hero or save parity follows from this
+native implementation.
 
 ## Distributable demo boundary
 

@@ -4,20 +4,31 @@ This file is for coding agents and human contributors working on Project EGO.
 
 ## Read first
 
-Before changing mechanics, read:
+For delegated work, read the frozen task contract under `docs/codex/tasks/`,
+check its base revision and state in `docs/CODEX_WORK_QUEUE.md`, and follow the
+allowed-input and output boundaries. Read `docs/WORK_ALLOCATION.md` before
+delegating or executing implementation; it defines authority and acceptance. `docs/README.md` is the documentation index, not a mandatory
+reading list. Use `docs/current/SUBSYSTEMS.md` to locate the relevant runtime,
+verification and presentation surfaces.
 
-1. `docs/ARCHITECTURE.md`
-2. `docs/STATUS.md`
-3. `docs/OPEN_QUESTIONS.md`
-4. the relevant section of `docs/FORMULAS.md`
-5. `docs/REVERSE_ENGINEERING.md` when binary compatibility is involved
-6. `eador_runtime.h` when working with recovered layouts
-7. `docs/deliberations/README.md` for cross-agent architecture decisions
-8. `docs/WORK_ALLOCATION.md` before delegating implementation
-9. `docs/CODEX_WORK_QUEUE.md` and the relevant file under
-   `docs/codex/tasks/` when executing or reviewing a bounded task
+Acquire further context by task:
 
-Use `docs/FUNCTION_MAP.csv` to navigate recovered functions by address.
+- Architecture or runtime changes: relevant sections of `docs/ARCHITECTURE.md`,
+  `docs/STATUS.md` and the applicable canonical decision(s) linked from
+  `docs/decisions/README.md`.
+- Mechanics: relevant sections of `docs/FORMULAS.md`, `docs/OPEN_QUESTIONS.md`
+  and the compatibility matrix. Consult `docs/REVERSE_ENGINEERING.md`,
+  `docs/FUNCTION_MAP.csv` and `eador_runtime.h` only when authorized binary/layout
+  evidence is needed.
+- Content/import or distribution: `docs/CONTENT_REFERENCE_MODEL.md`,
+  `docs/PROVENANCE_AND_DATA_POLICY.md` and the relevant local preparation tools.
+- Research or observation: relevant binary request, evidence source and ledger
+  entry, or preregistered observation protocol. Do not read unrelated packets.
+
+Completed contracts, historical review handoffs and archived status snapshots
+are historical references, not current assignments. `docs/history/README.md`
+resolves relocated paths. Do not execute historical host commands blindly or
+use old status prose to override current status or binding decisions.
 
 ## Evidence labels
 

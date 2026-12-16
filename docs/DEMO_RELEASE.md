@@ -6,6 +6,14 @@ change combat rules.
 
 ## Native strategic campaign review (CX-028)
 
+This section records the CX-028 baseline route and original v1 checkpoint
+contract. CX-032 adds the current v2 native save format and accepts matching v1
+checkpoints; CX-033/034 have separate slots. See the
+[current subsystem guide](current/SUBSYSTEMS.md#strategic-campaigns) for mode
+selection and newer acceptance routes. The release packaging procedure below
+remains the 0.2 historical/operational recipe, not a claim that current HEAD was
+released as 0.2.
+
 The main menu now offers **Strategic Campaign** alongside **Play Demo** (standalone
 Azure versus automated Crimson) and **Campaign Demo** (short Ford/Watchpost run).
 The direct `game/tactical/tactical_main.tscn` scene remains hot-seat. The strategic

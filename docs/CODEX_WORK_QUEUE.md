@@ -34,7 +34,7 @@ priority.
 | CX-011 | `SPEC_IMPLEMENTATION` | tactical death lifecycle and control transfer | engine | `DONE` | CX-010; mandatory tactical tranche implemented; strategy/corpse/reward/kill-credit/R17 boundaries excluded |
 | CX-012 | `SPEC_IMPLEMENTATION` | ranged damage branch parity closure | engine | `DONE` | CX-011; DAMAGE-RANGED-001 plus one-shot channel integration accepted; two-shot producer and DAMAGE-MORALE deferred |
 | CX-013 | `SPEC_IMPLEMENTATION` | typed unit-action execution-plan foundation | engine | `DONE` | CX-012; engine-native plan layer + Crushing Blow/Shield Bash accepted; final substantial pre-0.2 tranche |
-| CX-014 | `SPEC_IMPLEMENTATION` | declarative data-defined action plans v1 | engine | `DONE` | CX-013; DELIB-0004 decided; A-F pass in Python/GDScript; awaiting engine/human acceptance |
+| CX-014 | `SPEC_IMPLEMENTATION` | declarative data-defined action plans v1 | engine | `DONE` | CX-013; DELIB-0004 decided; A-F pass in Python/GDScript; recorded DONE |
 | CX-015 | `SPEC_IMPLEMENTATION` | typed tactical capability restrictions | engine | `DONE` | CX-014; DELIB-0006 accepted; AD-2 architecture resolved; legacy restriction-id binding excluded |
 | CX-016 | `SPEC_IMPLEMENTATION` | profile-qualified Genesis death replacement | engine | `DONE` | CX-015; DELIB-0007 accepted; AD-4 architecture resolved; RS-1/NH replacement and custom tier maps excluded |
 | CX-017 | `ARCHITECTURE_IMPLEMENTATION` | semantic modifier binding boundary v1 | engine/content | `DONE` | accepted legacy-boundary inventory/review; migrates only 0x12/0x26/0x13 query authority |
@@ -50,7 +50,6 @@ priority.
 | CX-027 | `SPEC_IMPLEMENTATION` | playable Ford and Watchpost campaign demo | engine | `DONE` | menu entry, survivor handoff, and encounter retry |
 | CX-028 | `SPEC_IMPLEMENTATION` | playable six-province strategic campaign | engine | `DONE` | province capture, roster services, and map checkpoint |
 | CX-029 | `SPEC_IMPLEMENTATION` | campaign-wide visual presentation | engine | `DONE` | local artwork, public fallback and WSL visual review |
-
 | CX-030 | `SPEC_IMPLEMENTATION` | audiovisual interaction and battle playback | Daniel Timson | `DONE` | WSL clean gate, live matrix review, and local audiovisual recording |
 | CX-031 | `SPEC_IMPLEMENTATION` | reference layout and visible feature gaps | Daniel Timson | `DONE` | clean Godot run and rendered WSL review |
 | CX-032 | `SPEC_IMPLEMENTATION` | Home castle construction, economy and recruitment | Daniel Timson | `DONE` | clean Godot gate and WSL Archer playthrough |
@@ -59,37 +58,25 @@ priority.
 
 Task contracts live in `docs/codex/tasks/`.
 
-## Assignment rule
+## Current assignment policy
 
-CX-001 through CX-004 are accepted and complete. Their task-local review
-records identify the accepted files, commands, results and remaining findings.
+The table is the live task-state index. Task-local contracts and their closeouts
+record the frozen specification and review result; executor-era language in a
+historical handoff is not a new assignment or a current state override.
 
-CX-005 remains `BLOCKED` in this reconciliation. Its declared dependencies are
-now reviewed, but activating it also requires changing its own task-local state;
-`docs/codex/tasks/CX-005.md` is deliberately outside this patch's allowed paths.
-CX-006 and CX-007 therefore remain blocked as well.
+CX-001–004 and CX-008–034 are DONE. CX-005–007 remain BLOCKED: CX-005 requires
+explicit task-local activation even though its declared implementation
+dependencies are accepted; CX-006 and CX-007 retain their own dependencies and
+requirements. No task is implicitly authorized by this queue.
 
-CX-019 has returned its inventory, validator, tests, and governance wiring for
-independent review. `REVIEW` does not imply acceptance or make an O1–O4
-classification permanent.
+New engine/governance work requires a frozen contract and named owner/reviewer
+under [work allocation](WORK_ALLOCATION.md). The current audit disposition is
+tracked in `AUDIT_LEDGER.csv`; see [decision register](decisions/README.md) and
+[open questions](OPEN_QUESTIONS.md) for accepted decisions and still-held
+semantic boundaries. In particular, DELIB-0005 resolves effective-speed ownership
+and CX-022 implements a bounded portion; commander/squad and legacy composition
+remain incomplete. PV-1 and RS-1 remain held/deferred. A DONE task does not imply
+that all related compatibility questions are closed.
 
-## Engine-directed Codex work
-
-Engine-owned tasks may be added after their semantic contract and reviewer are
-named. In particular, DELIB-0003 implementation work must wait until the engine
-side defines or accepts the profile API.
-
-No engine task is implicitly authorized by this queue.
-
-## Post-0.2 audit disposition
-
-`docs/AUDIT_LEDGER.csv` is the canonical governance record for IR/AD/GV/PV/CL/RS
-findings. The post-0.2 remediation/resume gate is closed: AD-3 and CL-1 are
-implemented and review-accepted, while DELIB-0004 through DELIB-0007 record the
-accepted architecture decisions. AD-1 implementation remains separately fenced;
-AD-2 is review-accepted through CX-015, while AD-4 is implemented awaiting review
-through CX-016; PV-1 remains
-provenance-held; RS-1 remains deferred. CX-008 through CX-015 are `DONE`; CX-016 and CX-017 are `REVIEW`.
-CX-015 does not claim raw legacy restriction-ID binding, casting-command
-implementation, status lifecycle changes, or AD-1 provider aggregation. CX-016
-does not claim NH replacement semantics or custom tier maps.
+[Original CX-034 queue snapshot](history/status/CX-034-CODEX_WORK_QUEUE.md)
+retains superseded assignment and post-0.2 review prose for historical inspection.
