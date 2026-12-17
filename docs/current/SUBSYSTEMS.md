@@ -1,6 +1,6 @@
 # Current subsystem guide
 
-Navigation for the accepted CX-034 baseline, not a new rules specification.
+Navigation for the accepted CX-036 baseline, not a new rules specification.
 Run from the canonical checkout (or the task's isolated worktree), not from a
 retired CX checkout named in a historical handoff. Current coverage belongs in
 [STATUS](../STATUS.md); detailed invariants belong in [ARCHITECTURE](../ARCHITECTURE.md)
@@ -67,6 +67,18 @@ The historical host commands use the original worktree names; replace those
 `cd` paths with the actual current checkout when re-running a route. Do not
 reuse historical expected results if a later accepted contract supersedes them.
 
+## Progression and pending decisions
+
+- Entry point: menu Progression, or `game/progression/chronicle.tscn`.
+  This is a diagnostic functional surface, not a production UI.
+- `core/battle/battle_facts.gd` and `core/progression/` own opt-in battle
+  accounting, documented/provisional reward policies, persistent expedition
+  advancement and dependency-aware decisions. Presentation is separate.
+- Genesis uses the supported documented route; the identified NH unit/1
+  route uses explicit native tactical pairing. See [CX-036](../CX036_PROGRESSION.md)
+  for capability boundaries, provisioning, play and verification.
+- Existing native campaign routes and checkpoint formats remain distinct.
+
 ## Content, identity and evidence
 
 - `core/content/` owns normalized definitions and injected providers; `packs/`
@@ -81,8 +93,9 @@ reuse historical expected results if a later accepted contract supersedes them.
   before making a compatibility claim. Source names and data do not establish
   executable behavior by themselves.
 - Original assets, bulk data and generated private packs stay local. Current
-  source/asset preparation procedures are not yet a unified corpus pipeline;
-  do not infer availability or completeness from a portable test run.
+  source/asset preparation uses sealed private snapshots; see [local content](../LOCAL_CONTENT.md)
+  and the CX-036 reference procedures. Do not infer availability or completeness
+  from a portable test run.
 
 ## Presentation and local assets
 

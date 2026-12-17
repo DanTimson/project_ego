@@ -58,6 +58,7 @@ locally. Use BLOCKED when a shared invariant or missing dependency stops all wor
 | CX-033 | `SPEC_IMPLEMENTATION` | strategic factions, armies and garrisons | Daniel Timson | `DONE` | clean Godot gate and WSL defensive playthrough |
 | CX-034 | `SPEC_IMPLEMENTATION` | province economy, settlements and hero-led armies | Daniel Timson | `DONE` | clean WSL Godot gate and manual playthrough |
 | CX-035 | `NON_SEMANTIC_TOOLING` | content infrastructure and execution modernization | Daniel Timson | `DONE` | CX-034, documentation consolidation |
+| CX-036 | `SPEC_IMPLEMENTATION` | evidence-grounded progression and configurable decisions (owner amendment 1) | Daniel Timson | `DONE` | CX-035 and execution maintenance; independent combined-tree gates |
 
 Task contracts live in `docs/codex/tasks/`.
 
@@ -67,7 +68,7 @@ The table is the live task-state index. Task-local contracts and their closeouts
 record the frozen specification and review result; executor-era language in a
 historical handoff is not a new assignment or a current state override.
 
-CX-001–004 and CX-008–035 are DONE. CX-005–007 remain BLOCKED: CX-005 requires
+CX-001–004 and CX-008–036 are DONE. CX-005–007 remain BLOCKED: CX-005 requires
 explicit task-local activation even though its declared implementation
 dependencies are accepted; CX-006 and CX-007 retain their own dependencies and
 requirements. No task is implicitly authorized by this queue.

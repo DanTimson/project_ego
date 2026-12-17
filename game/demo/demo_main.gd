@@ -33,6 +33,13 @@ func _ready() -> void:
 	%AboutButton.pressed.connect(show_about)
 	%QuitButton.pressed.connect(quit_demo)
 	%PlayButton.grab_focus()
+	var progression := Button.new()
+	progression.text = "Progression"
+	add_child(progression)
+	progression.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	progression.position += Vector2(-24, 24)
+	progression.pressed.connect(func() -> void:
+		get_tree().change_scene_to_file("res://game/progression/chronicle.tscn"))
 	controls_dialog = %ControlsDialog
 	about_dialog = %AboutDialog
 	_prepare_dialog(controls_dialog)

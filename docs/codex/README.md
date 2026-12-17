@@ -16,8 +16,13 @@ point Codex to a contract but must not silently broaden it.
 Start with the contract, governance and `../README.md` index. Read the relevant
 subsystem next; consult targeted evidence only as needed and permitted. Use
 `../WORK_ALLOCATION.md` §3 for current classes and §5 for implementation
-discretion and escalation. Record blockers and escalate before continuing
-independent authorized work; do not bypass a whole-task stop.
+discretion and escalation. For explicitly granted §3a gameplay design envelopes,
+prefer complete playable systems and log reasonable provisional choices; keep
+exact-compatibility follow-ups separate from actual development blockers. Record
+and escalate protected/out-of-scope blockers before continuing independent work;
+do not bypass a whole-task stop. An owner may amend an active contract; record
+the scope and rationale, preserve prior evidence and the frozen base, and resume
+in the existing worktree. A chat prompt alone never expands authority.
 
 ## Owner-side preparation, export and integration
 

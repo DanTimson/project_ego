@@ -161,6 +161,7 @@ Every delegated task must:
 - state whether runtime behaviour may change;
 - define acceptance commands/properties before implementation;
 - define escalation conditions and identify dependent work;
+- explicitly delimit any §3a gameplay design authority and required decision log;
 - end in reviewer inspection of the complete diff, not merely green tests.
 
 For substantial frozen-spec implementation, the preferred pattern is:
@@ -179,9 +180,17 @@ worktrees unless a task contract explicitly authorizes those operations.
 Governance-owned tasks may touch executable files only when the task is
 non-semantic and behaviour-preserving. Gameplay semantics, profile policy,
 architecture, and expected-result decisions remain engine-side or human-owned.
+An explicit owner-approved gameplay design envelope under
+`docs/WORK_ALLOCATION.md` §3a may delegate bounded decisions for new gameplay.
+Use the best available Eador evidence, make reasonable attributed provisional
+choices when needed, and implement playable systems with narrow refinement
+seams. Unresolved exact compatibility is not by itself a development blocker.
+No change to accepted evidence, verified behavior, named tactical profile
+contracts, oracle scope or public-lineage policy is authorized by this rule.
 
-Executors may choose ordinary implementation details inside the frozen spec.
-For new public API or other protected decisions, stop affected work and its
+Executors may choose ordinary implementation details inside the frozen spec,
+and documented local design within an explicitly granted §3a envelope.
+For protected or out-of-scope decisions, stop affected work and its
 dependents, record the blocker and escalate to the owner. Continue authorized
 independent work. Stop the whole task if a shared invariant is at risk or no
 such work remains (`docs/WORK_ALLOCATION.md` §5).

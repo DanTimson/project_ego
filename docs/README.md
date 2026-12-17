@@ -25,6 +25,7 @@ review handoffs have been relocated; do not blanket-move the evidence corpus.
 | [current/SUBSYSTEMS.md](current/SUBSYSTEMS.md) | Targeted entry points, current campaign/presentation and validation navigation |
 | [LOCAL_CONTENT.md](LOCAL_CONTENT.md) | Private snapshot preparation, discovery, runtime selection and checks |
 | [CX035_CONTENT_INFRASTRUCTURE.md](CX035_CONTENT_INFRASTRUCTURE.md) | CX-035 validation and handoff |
+| [CX036_PROGRESSION.md](CX036_PROGRESSION.md) | Bounded progression, reference inputs and independent review closeout |
 | [CONTENT_REFERENCE_MODEL.md](CONTENT_REFERENCE_MODEL.md) | Source namespaces, normalization and identity |
 | [PLAYABLE_TACTICAL_SLICE.md](PLAYABLE_TACTICAL_SLICE.md) | Tactical integration, visual boundary and local assets |
 | [CAMPAIGN_PRESENTATION.md](CAMPAIGN_PRESENTATION.md) | Campaign resource mapping workflow and CX-029 record |
@@ -34,6 +35,7 @@ review handoffs have been relocated; do not blanket-move the evidence corpus.
 
 | Document | Responsibility |
 |---|---|
+| [Progression policy](reference/PROGRESSION_POLICY.md) | Owner-approved evidence and interaction policy |
 | [FORMULAS.md](FORMULAS.md) | Quantitative mechanics and ordering; scope matters |
 | [LEGACY_RNG.md](LEGACY_RNG.md) | Recovered RNG specification and vectors |
 | [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md) | Consolidated binary checkpoint |

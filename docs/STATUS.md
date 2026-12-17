@@ -1,7 +1,7 @@
 # Status — Project EGO
 
 This is the live implementation/compatibility coverage map, not a release claim.
-Baseline: accepted CX-034 (`cdded7f`); update the relevant coverage cells when new
+Baseline: accepted CX-036, including the heterogeneous-agent harness pilot (`b409df8`); update the relevant coverage cells when new
 work is accepted. See [documentation navigation](README.md) for topic ownership
 and [the task queue](CODEX_WORK_QUEUE.md) for review states. Detailed historical
 status prose remains in [the CX-034 snapshot](history/status/CX-034-STATUS.md).
@@ -15,6 +15,7 @@ status prose remains in [the CX-034 snapshot](history/status/CX-034-STATUS.md).
 | Native strategic | Six-province authored map, Home services, construction, recruitment and v1/v2 checkpoint handling. | CX-028/032 |
 | Contested | Faction rounds, armies/garrisons, transfers, rival commands, defense/concession and v3 checkpoint. | CX-033 |
 | Province exploration & heroes | Faction knowledge, exploration, gold/crystals, districts, stability, heroes, equipment, XP, sites, tribute and v4 replay-validated checkpoint. | CX-034 |
+| Progression chronicle | Opt-in expedition with persistent battle rewards, unit/hero advancement, medals and configurable pending decisions; bounded Genesis and NH unit routes. | [CX-036](CX036_PROGRESSION.md) |
 
 All strategic values and the current rival policy are authored Project EGO
 rules. They do not establish original Genesis/NH strategic compatibility.
@@ -35,7 +36,8 @@ and contested routes remain regression gates.
 | activated actions | public/data families + selective binary edges | typed built-in plus bounded declarative pack plans | typed built-in plus bounded declarative pack plans | source ID → canonical `Action` → validated recipe → fresh immutable ordered plan → shared primitive is implemented; pack-namespaced v1 recipes may compose only melee `AttackOp` and drain-only stamina `ResourceDeltaOp`; the other twelve reference actions and generic battle effects remain unsupported |
 | runtime statuses | public/project stable policy + unresolved binary lifecycle | stable container, stacking/resistance, explicit manipulation and typed capability restrictions implemented | first-class `Status` model integrated through `Combatant`, later modifier providers, scenarios and capability-owning commands | stable container plus CX-015 typed capability parity coverage implemented; generic action prevention removed; automatic duration tick/expiry and `UNTIL_NEXT_TURN` clock remain open pending R13 |
 | tactical capability restrictions | DELIB-0006 project architecture | query-on-demand movement/melee/ranged/casting/activated-action authority; existing command surfaces integrated | matching typed authority; manual query/execution and direct command surfaces integrated | CX-015 review-accepted; casting is query-only because no production casting command exists; no raw legacy restriction IDs are bound |
-| level-up selection | data + binary | reference implementation in part | no completed playable GDScript consumer; `core/model/option.gd` and `tests/test_options.gd` are empty | ordinary selection/reference work is not playable integration; R15 zero-total/underfull edge is deferred until an executable consumer and fixture exist |
+| level-up selection | data + binary + versioned documentation | reference implementation in part | CX-036 playable ordered cumulative offers, manual/automatic choices and persistent effects in the bounded expedition | explicit provisional weighting and exhaustion policies; exact PROG-002/R15 behavior remains unresolved |
+| battle rewards and decisions | versioned documentation + owner-approved provisional policies | no second implementation required | battle facts, XP, supported medals, hero milestones and persistent dependency-aware decisions with strict/enhanced resolution | bounded Genesis and NH ordinary-unit route; exact compatibility and broader effect coverage unresolved |
 | battlefield coordinates and adjacency | binary + controlled observation | implemented | implemented | adjacency recovered; R14 large-unit logical-footprint protocol ready |
 | pathfinding and occupancy | Project EGO design + observations | implemented | implemented | tie-break tests present |
 | round/side control | binary `004EC4C0`/`004E6530`/`004E0280`/`004DE2B0`; owner-confirmed terminality | implemented | implemented | whole-side phases and pre-action capacity-preserving reselection remain; successful consuming commands close only their actor's activation; explicit order fixture still needed |
@@ -50,7 +52,7 @@ and contested routes remain regression gates.
 | original unit upkeep/recruitment | binary | not normalized | original compatibility not implemented | native recruitment exists; original rules remain unresolved |
 | original province income/economy | binary | not normalized | original compatibility not implemented | CX-028/032/033/034 implement authored native economy, not recovered economy |
 | original tactical AI scoring | decompilation corpus | not consolidated | original scoring deferred | deterministic native Crimson policy implemented; no original AI parity claim |
-| presentation | authored native design + direct local visual inspection | n/a | standalone and campaign UI, local assets, fallback visuals, audiovisual interaction and playback | CX-029–034 accepted host reviews; structural resemblance only, not original parity |
+| presentation | authored native design + direct local visual inspection | n/a | standalone and campaign UI, local assets, fallback visuals, audiovisual interaction and playback | CX-029–034 accepted host reviews; CX-036 diagnostic UI functionally tested, production visual review deferred; not original parity |
 
 ## Outstanding compatibility boundaries
 
@@ -88,7 +90,12 @@ zero skips. It adds local content discovery, snapshot preparation and execution
 workflow infrastructure, without changing gameplay semantics or runtime pack
 bytes. See [CX-035 handoff](CX035_CONTENT_INFRASTRUCTURE.md) and
 [local content guide](LOCAL_CONTENT.md). Historical source inputs remain
-required; NH is DAT-only. Milestone 0.2 is a separate historical released
+required; the CX-035 NH bundle is DAT-only. CX-036 additionally indexes an
+identified NH distribution and its documentation without claiming a complete
+NH rules profile. CX-036 is DONE after independent review and combined-tree
+gates (portable Python 417/9, Godot 63/1; content Python 424/2, Godot 64/0,
+passes/skips). See [CX-036 closeout](CX036_PROGRESSION.md#independent-review-and-integration-closeout).
+Milestone 0.2 is a separate historical released
 prototype (`aa0de561f53889d2465fd75c80a3a3f40c986f0d`); acceptance of later native
 milestones is not a new packaged release or a declaration of full compatibility.
 

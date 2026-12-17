@@ -8,6 +8,8 @@
 - **Executor:** Codex
 - **Reviewer:** named authority
 - **Runtime behaviour may change:** no
+- **Bounded gameplay design authority (§3a):** none unless explicitly granted;
+  if granted, state scope, constraints, protected behavior and decision log
 
 Every CX-019+ implementation task must include exactly one declaration outside code
 fences:
@@ -64,11 +66,16 @@ Expected properties:
 
 - Identify independent workstreams, dependencies, shared invariants and any
   stricter stop conditions.
-- Ordinary implementation design within the specification is allowed. Escalate
-  new API, semantic, expected-result, profile or architectural decisions.
-- Stop affected work and dependents, record the blocker and notify the owner.
+- Ordinary implementation design within the specification is allowed. Where an
+  approved §3a envelope exists, make and log bounded mechanical, interaction,
+  API and expected-result choices for new behavior. Define integrated acceptance
+  and tests of the concrete compatibility/refinement seams before execution.
+- Distinguish compatibility gaps from development blockers. Escalate protected
+  decisions, out-of-envelope changes and genuine development blockers. Stop only
+  affected work and dependents, record the blocker and notify the owner.
   Continue authorized independent work unless a shared invariant is at risk
-  or no such work remains; then stop the task.
+  or no such work remains; then stop the task. Do not block a permitted general
+  implementation solely on missing exact original behavior.
 
 ## Persistent execution ledger
 

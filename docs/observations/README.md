@@ -27,3 +27,15 @@ Current packets:
 - `OBS-R14-LARGE-UNIT.csv`
 - `OBS-R17-MELEE-SECONDARY-PREFLIGHT.md`
 - `OBS-R17-MELEE-SECONDARY.csv`
+
+## Standing requests
+
+Prefer observation over binary investigation when it can distinguish outcomes.
+Keep specifications only in `requests/<ID>.md`: ID, question, target version,
+evidence checked (cite capture IDs individually), initial state, steps, desired
+captures, competing outcomes, blocking scope and status. State whether this
+is a controlled experiment (all rules above apply) or ordinary reference
+(version attribution, screen/context and capture suffice; mark irrelevant
+fields N/A). Keep results private under `.local/`, linked by request and
+session ID. Separate visual readings from owner reports. Neither references
+nor requests establish mechanics. See [index usage](../reference/CX036_OBSERVATIONS.md).

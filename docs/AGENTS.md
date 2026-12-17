@@ -7,7 +7,10 @@ This file applies to `docs/` and its subdirectories.
 After the frozen contract and governance, use `README.md` to locate the relevant
 subsystem and decisions. Consult only the authorized evidence needed for a
 specific question. Apply `WORK_ALLOCATION.md` §5 to blockers; do not resolve
-protected choices by editing a specification.
+protected choices by editing a specification. When a contract grants §3a bounded
+design authority, record the implementation choices and compatibility gaps
+separately from source findings; do not make a new provisional choice into an
+original-game claim. Owner amendments, not executor edits, expand authority.
 
 Current coverage and task states belong
 in `STATUS.md` and `CODEX_WORK_QUEUE.md`; use the relevant subsystem specification

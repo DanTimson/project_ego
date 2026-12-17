@@ -1,0 +1,824 @@
+{
+  "documentation": {
+    "genesis-doc-1.05.1": {
+      "file": "eadoropedia_original_1.05.1_v001.zip",
+      "sha256": "9569f07e4f8fbb7b2a514eee26ec88f537bbf6cc77afc7f6c57a1dec35ecc6e3",
+      "size": 10966789
+    },
+    "nh-doc-26.0620.f01": {
+      "file": "eadoropedia_nh_26.0620.f01.zip",
+      "sha256": "1ae1b24e0accd31e96bd0f1f4712072a53f27dfe100a9029d92f15c1390fcc8b",
+      "size": 26601927
+    }
+  },
+  "nh_distribution": {
+    "archive_sha256": "b3da2ceaaac5e1d081a71ba967c4337bdfdfd49c9c0acbd7a70edd051c3a19dd",
+    "files": {
+      "Eador.cfg": {
+        "sha256": "5281e6ff56562c080642735109e8ce157ef41389c87a30a67b49d5062f344061",
+        "size": 1661
+      },
+      "Eador.exe": {
+        "sha256": "f2e8bdb5f4b8abe7f0924d81224dd982ef975740896f68d74d4c70962ffa3d24",
+        "size": 1788928
+      },
+      "Text/Defender.txt": {
+        "sha256": "80432f99fb2644809b0fe985a5a0c6506a6b03e99618e4287dbe081ec3f4d87b",
+        "size": 28268
+      },
+      "Text/Diplomacy/Player0.txt": {
+        "sha256": "7d63746dbc4b84706060b347a83e38075d898a9b193d662b356d94cc8e0da44b",
+        "size": 3379
+      },
+      "Text/Diplomacy/Player1.txt": {
+        "sha256": "a7f0a406b569ccc1acd9e82e96119f43525189ed82ffbdb30279bf007fd594a8",
+        "size": 6750
+      },
+      "Text/Diplomacy/Player10.txt": {
+        "sha256": "96e093ad0ee68f47f810d6ba45664a76d131991eddc111570c4c50b27d7603a8",
+        "size": 8070
+      },
+      "Text/Diplomacy/Player11.txt": {
+        "sha256": "d6f03d00278e1f0021d5520a6df5bfa5ee8e7b40d4c0fca86ee7d0406891b487",
+        "size": 4424
+      },
+      "Text/Diplomacy/Player12.txt": {
+        "sha256": "c78cef0f59d63e7edc4126c83f64bfae3dd56864c5ce03cadcaba559f4868c2f",
+        "size": 7967
+      },
+      "Text/Diplomacy/Player13.txt": {
+        "sha256": "835405b3230427c5652d2f1f2735171740ee46c72d5aba13c0061669bfe5de01",
+        "size": 5648
+      },
+      "Text/Diplomacy/Player14.txt": {
+        "sha256": "e4659e42154bd21d243cd8ff5ba776fb2228bae0f83df9d602d9de24fa749dff",
+        "size": 7940
+      },
+      "Text/Diplomacy/Player15.txt": {
+        "sha256": "7d63746dbc4b84706060b347a83e38075d898a9b193d662b356d94cc8e0da44b",
+        "size": 3379
+      },
+      "Text/Diplomacy/Player16.txt": {
+        "sha256": "693014ace7b8a1500cba50957069bf13d74124e2dd5965dd48747a7137ccb346",
+        "size": 6235
+      },
+      "Text/Diplomacy/Player2.txt": {
+        "sha256": "28bbd7ae3a5dbfba44e09290ef7be5ab3cae41094a70961e620efefd40cbd619",
+        "size": 6356
+      },
+      "Text/Diplomacy/Player3.txt": {
+        "sha256": "ab368d27ac84a1102abebb3d027f03a9cbe536d7a248457aead28df865190c06",
+        "size": 7645
+      },
+      "Text/Diplomacy/Player4.txt": {
+        "sha256": "33d9e67602ed2badeda63c7444de7234aa23128e067638775951bf3a7a585c12",
+        "size": 7280
+      },
+      "Text/Diplomacy/Player5.txt": {
+        "sha256": "429a301965497e8ad5a344b39e1c626510dd2fc31cd3b158cef2233a071d5fa3",
+        "size": 7354
+      },
+      "Text/Diplomacy/Player6.txt": {
+        "sha256": "983099a409261f4f46f4eaf6fc45536a4595927f8589976417d89750e1a3785d",
+        "size": 7738
+      },
+      "Text/Diplomacy/Player7.txt": {
+        "sha256": "4c06a5faaf62566b8823786249cef38b089c163bd6f4b636728e3f5c3e5b0f80",
+        "size": 7332
+      },
+      "Text/Diplomacy/Player8.txt": {
+        "sha256": "2504367b6dae0323e6d1876e1125e8e8053d6117ff606054013f08dbd2d58173",
+        "size": 3613
+      },
+      "Text/Diplomacy/Player9.txt": {
+        "sha256": "4fb1cc52370950625eceb7e7dcf5b3fea3b3b693785747a974148af052f0471b",
+        "size": 8861
+      },
+      "Text/Effects.txt": {
+        "sha256": "448776ebc5d017bc6ae27675bb1c94cf58da9b2c3cb1b6ef90c495dc3f6ec8f8",
+        "size": 29679
+      },
+      "Text/Hero_class.txt": {
+        "sha256": "c1a9aa2644dc768ae7bfb6be8cf3114776a8dfa476c768499946b832ee7e0dd1",
+        "size": 9799
+      },
+      "Text/Hero_class_d.txt": {
+        "sha256": "033a872dced4425fbe04c80113217c26b33f34c25dac69b39296a8081adf9ef5",
+        "size": 17987
+      },
+      "Text/Inner_Build.txt": {
+        "sha256": "40ae8666070b6a8681062b941e8ac21cacdf2dd87e3f5f30d6b9575f759961eb",
+        "size": 50387
+      },
+      "Text/Outer_Build.txt": {
+        "sha256": "53c4bc725a85a009217c1ec9ce7d6244c94b8df59ada14b26610aff78637772a",
+        "size": 10387
+      },
+      "Text/Quest.txt": {
+        "sha256": "409775424903475a4325ed10e0fbd2512d79fe710e2d683bec449d3505920685",
+        "size": 9222
+      },
+      "Text/Resource.txt": {
+        "sha256": "75688584eeb4627c0f06f6d747fe6d5fa379f58444a066ddc768f5340ad061c2",
+        "size": 4152
+      },
+      "Text/Ritual.txt": {
+        "sha256": "cac41d1e0a8db27d17bf0888e31d0e6087ca9028a1d9b96a186a14325be2cf36",
+        "size": 11477
+      },
+      "Text/Site.txt": {
+        "sha256": "ada2d4f9e19332e99435d336b11b7ebb394165b995cd19958d99b1a70f931692",
+        "size": 16409
+      },
+      "Text/Site1.txt": {
+        "sha256": "f71851c9e347bd06574859df26256209c881919ddb65556a48ca698f6a1b6e56",
+        "size": 9611
+      },
+      "Text/Skill.txt": {
+        "sha256": "a92d45baa30451aed20e1f6492db5742afccbf819deabad346b2697d8415b105",
+        "size": 10113
+      },
+      "Text/Spell.txt": {
+        "sha256": "8d77dccf071c191c7786aaa0a7748a8db734c600c587e86f1cefe22e53f0c281",
+        "size": 139429
+      },
+      "Text/ability.txt": {
+        "sha256": "18e57e1221208e2997f7e6d358f311a9caceb92e62f1b18193016e9636c5e292",
+        "size": 126888
+      },
+      "Text/build_group.txt": {
+        "sha256": "7b59b5dec10e8279e626046e8fe480f790e71c5c5934c171a61ecfbf168e4ce8",
+        "size": 814
+      },
+      "Text/hint.txt": {
+        "sha256": "69f22efdc134a104d90752c34e570a894ed8ff94cfce4188e8fbde022239348d",
+        "size": 9349
+      },
+      "Text/item.txt": {
+        "sha256": "d576ff328ebd411e58dac1fdbfdd58e9f2f91d0a6bce9f1e50c0994c5405a8c3",
+        "size": 207540
+      },
+      "Text/journal.txt": {
+        "sha256": "12f34cb5a66aac7ce055afe253a08598185808d599c7f32f159ff74598b5584f",
+        "size": 10130
+      },
+      "Text/medal.txt": {
+        "sha256": "edc8b8bf25b8fa29d6ba22ab8d57c83018c7e2b401c32b6fd102889590ebb28c",
+        "size": 10508
+      },
+      "Text/message.txt": {
+        "sha256": "5feadb43e35062ccc40118c2b3cc6b98c1caae262ab66cfe9eb6f5e470b37e19",
+        "size": 24728
+      },
+      "Text/races.txt": {
+        "sha256": "42e10fa15d2c0199650a967b7c486f553e7055b7de1bd1083e559e48965761aa",
+        "size": 28439
+      },
+      "Text/tutorial.txt": {
+        "sha256": "4cc1e89033acf1b49b6c811524588095bfe9658c850ee213b1c5f09728c7af0f",
+        "size": 37450
+      },
+      "Text/unit.txt": {
+        "sha256": "e6392ed0c8bbd55320052c6d8f44431dc2d85393e566f5ae953b6b53af0faa1f",
+        "size": 465770
+      },
+      "Text/upgrade.txt": {
+        "sha256": "e69096e51d029054c5bd042446467fe4894ab459e0d45bf7a77e5863248c5479",
+        "size": 113962
+      },
+      "dat/Ability.dat": {
+        "sha256": "c84da74cb8bf02328b88b9b82c7312c859a6d1788246a75b3b7833ffadff6f40",
+        "size": 4989580
+      },
+      "dat/Anim.dat": {
+        "sha256": "60be69d3434ebe0c7b74e4f3da8d1a0fef050a7bf6c8ac8db0f645147f484295",
+        "size": 2811517
+      },
+      "dat/Battlefield.dat": {
+        "sha256": "98ee62a9a62dcdbfcc07901f1e71f593b2d2453e79faf79c8df5120c2b6d4b0b",
+        "size": 2143143
+      },
+      "dat/Buttons.dat": {
+        "sha256": "5324a976f8f09b5733e972c6e7c7969b1eaf2e778ce36875a38d6165a841f75c",
+        "size": 2852143
+      },
+      "dat/Castle.dat": {
+        "sha256": "ad8693fcc3762d7564003cac431dcaf1bc9144267d76916083ea7e2d527ae90f",
+        "size": 5044550
+      },
+      "dat/Defenders.dat": {
+        "sha256": "f290770aa2b7683922a82ad756360d7d0c1e1d385c6b5dfcca9755206e6f7bd0",
+        "size": 826456
+      },
+      "dat/Herb.dat": {
+        "sha256": "2e8d326958a700e29240c03e9aaff26511acdd77ae41c711da5ec8fbf1d61b6d",
+        "size": 56643
+      },
+      "dat/HerbS.dat": {
+        "sha256": "38aa8a12390074a227d7b71975fbfd2d371aae88194996f8cac39331852152f6",
+        "size": 34760
+      },
+      "dat/Hero_class.dat": {
+        "sha256": "fe56ea0260c864fc793dc04cc6a3a2bc7491d098f38062dc7646a316aea21443",
+        "size": 309720
+      },
+      "dat/Illustration.dat": {
+        "sha256": "7dbba269f0925d382d60945f3d3397bf8b81bf930526a2d53e078fed7df9b4cd",
+        "size": 31229116
+      },
+      "dat/InnerBld.dat": {
+        "sha256": "f221d8f3e592b0f649f8991cfa2d6086418b709051b07e20b2ec187625b50ef6",
+        "size": 2512239
+      },
+      "dat/Interface.dat": {
+        "sha256": "7aed33118730e04b5da249cf5e3561af69f108551b14f422fbb2d86c8515e33a",
+        "size": 49882151
+      },
+      "dat/Items.dat": {
+        "sha256": "b562cb518fa98d10eb979c13c06129ecf0a157145091a5db5cab78aebba4592e",
+        "size": 3334845
+      },
+      "dat/Medal.dat": {
+        "sha256": "bb4d625a632a300b659844dd31f4b3113e89365e7331585615ef990482dc99fa",
+        "size": 125894
+      },
+      "dat/Medal_Small.dat": {
+        "sha256": "5f3427f69e4cf74487dd2c287166cc6b81fdcd4a2457cf23b10d98203aa2e5fb",
+        "size": 8763
+      },
+      "dat/OutBld.dat": {
+        "sha256": "b3a7330a8d275c2cdf8afbf5bd911438ac10fc0083838cecefa4e8033691a4df",
+        "size": 845518
+      },
+      "dat/OutBuild.dat": {
+        "sha256": "ebb217653d209266438bb0ff2d18f7bdc38d0dce69bb123a58a87b84ceabf931",
+        "size": 473099
+      },
+      "dat/Portraits.dat": {
+        "sha256": "80dbd2d0639be5682525acc6b1c6133e73d418ea22e5dbfd03e7f85270f56604",
+        "size": 5744459
+      },
+      "dat/PortraitsMen.dat": {
+        "sha256": "9f5c4829640dabcc38767cfc4fdbb52fdf45ec9f203357145e62975c65e397b9",
+        "size": 2732511
+      },
+      "dat/PortraitsWoman.dat": {
+        "sha256": "2165fe1de6791a299c8d1ea0893bcd7433f6cfc1c602faa1b044f427a13f1b51",
+        "size": 2844891
+      },
+      "dat/Races.dat": {
+        "sha256": "ff1925badda9655c857b35455cfca207e9e8e33bedd632bf9435d654913a6e7f",
+        "size": 119563
+      },
+      "dat/Ritual.dat": {
+        "sha256": "ff14d920ae18336856c9b42de7c879ae36eceaab2b4e4f986defb0edceaf6f13",
+        "size": 365268
+      },
+      "dat/Site.dat": {
+        "sha256": "c98ffde60e30d2bded14dfb55c5e796a4841743e80d77404a65a1be05d1438e2",
+        "size": 1154068
+      },
+      "dat/Skills.dat": {
+        "sha256": "79d1cfab66f67e4844d980d22e650cfbbfd751321cabbe2815e08562483a43fb",
+        "size": 6919008
+      },
+      "dat/SmallMenPort.dat": {
+        "sha256": "76b73d534b510217fac997952b1cf4e6c0a8df4327cfd0667c0c30a04c21148e",
+        "size": 417796
+      },
+      "dat/SmallPort.dat": {
+        "sha256": "edd2f87cf97fca9fab679b9fc0fde2cb8ad85a1178a08f86f1d5feb338e41ce4",
+        "size": 869879
+      },
+      "dat/SmallWomanPort.dat": {
+        "sha256": "9f1d8b6ae357e23b797448adba150095258b31e6b0df4a9a1a3b7d5d89e58ced",
+        "size": 424972
+      },
+      "dat/Spells.dat": {
+        "sha256": "7c30eab131b3d5b768fe3db7315d434e8160d9f0b7422beb0a0e92f8eb52d529",
+        "size": 3241317
+      },
+      "dat/Stuff.dat": {
+        "sha256": "66239f42983f2c479df616e717bd0ff71e20def0aa0ad75b412e1fafeb214f95",
+        "size": 8208085
+      },
+      "dat/Town/Town1.dat": {
+        "sha256": "6a0a139b57dcb3c98b50e9db7be52c58aabc2da346bc1c5219ea8235481b3991",
+        "size": 163203
+      },
+      "dat/Town/Town10.dat": {
+        "sha256": "667fb1088e06977c110f8246451b677e1a08c8060db59b3b3c238c2eacebbc5e",
+        "size": 113517
+      },
+      "dat/Town/Town11.dat": {
+        "sha256": "6b2507ba35b5fba1b0380917c1f098d9daeb11eb9882b15d2200db82bb1edd94",
+        "size": 175546
+      },
+      "dat/Town/Town12.dat": {
+        "sha256": "cc083c751ccd8ab574a322845a4d4007fa98d7c3e86d21eeffb54b6d9d0d9eba",
+        "size": 163796
+      },
+      "dat/Town/Town2.dat": {
+        "sha256": "813259062759eda7d5e182b0be57aa341f1d20f0e9a00a5237fdb07f8ec8449c",
+        "size": 130773
+      },
+      "dat/Town/Town3.dat": {
+        "sha256": "5a9049e8890a057571e047d0c1a956e82b264e4d61778222607a0156d37a0b8b",
+        "size": 154990
+      },
+      "dat/Town/Town4.dat": {
+        "sha256": "df3c1fb3339e2c3b3bd80201f342105ec68db05f7da776f9dc9876ca3406635e",
+        "size": 151058
+      },
+      "dat/Town/Town5.dat": {
+        "sha256": "8aad64cb21f24402740461d5ed8d9f91e9eba1a3704dc2dedb654c4e16b0fd25",
+        "size": 154791
+      },
+      "dat/Town/Town6.dat": {
+        "sha256": "7a5ddc7b34b5fcc2da92705b0b24c2ff229f33c1e3b7c21a23d791c51c731dd9",
+        "size": 144969
+      },
+      "dat/Town/Town7.dat": {
+        "sha256": "f28f2763080ef1e17d1e7c0fc8d7b79011a33376ae406860bbca6928942f899a",
+        "size": 150157
+      },
+      "dat/Town/Town8.dat": {
+        "sha256": "eb193953a6cf71fd2ac8548ee226568606c816631ad5ee42912aae5f01f7f2ee",
+        "size": 137157
+      },
+      "dat/Town/Town9.dat": {
+        "sha256": "2f61800db437573fb0f7b1b9344ba26d3e5c0a6ad154aeb6caee2ac6ee0e9543",
+        "size": 154561
+      },
+      "dat/Unit_icons.dat": {
+        "sha256": "a314d02d65e42fe7285939e541a306492e0712ac92faf6aab3047019ae181ae9",
+        "size": 4288594
+      },
+      "dat/Unit_picts.dat": {
+        "sha256": "a10d8829bf8859cfaec378e201113fb0d9e5f4c30b9daf5960f5a4b4a445500b",
+        "size": 1883365
+      },
+      "dat/Unit_shadow.dat": {
+        "sha256": "0445616ff237de28c6ff397bd65f7298bd78d88d97b8f26318195ffc3260bf57",
+        "size": 1009868
+      },
+      "dat/Unit_shadowf.dat": {
+        "sha256": "bbfe90b915edd967474850a229d4175f4befcfeca8255d589e6cc2b135cf31ac",
+        "size": 1011433
+      },
+      "dat/Units.dat": {
+        "sha256": "ebb407b2dc7de712899509e6426844e7f19cb8109d6d9cd4b1b6da3a97b86234",
+        "size": 3016668
+      },
+      "dat/music.dat": {
+        "sha256": "8f46ae43c0f489402ada1fcab12c749743649b3f7b0bcb0d2c5a9fe31df3e194",
+        "size": 269432410
+      },
+      "dat/spell_sound.dat": {
+        "sha256": "571f7e1a22246c3330e6ec92b1c6787feb82be7ae993b42983ea96a940f6a75b",
+        "size": 13847619
+      },
+      "dat/unit_sound.dat": {
+        "sha256": "102d1ca44e624b9bd7223ffc1fa982175616bf37dfa65d1173692cf77593ef3f",
+        "size": 9163976
+      },
+      "var/CampDiff.var": {
+        "sha256": "a2b81a1999b93ca338b71e0c0e69c4edb93a8463d5f9920a3013755379884cba",
+        "size": 287
+      },
+      "var/Suffix.var": {
+        "sha256": "a5706f5ae41185408ce98043eccac7fcab636b07f2c412c25a14f91dc09f2d89",
+        "size": 481
+      },
+      "var/ability_num.var": {
+        "sha256": "b81141892ddc12dfcbf5b9fb579bbc59f0ffef5d023082c6205556e92974c93c",
+        "size": 52731
+      },
+      "var/attitude.var": {
+        "sha256": "bfff1c17a15a2175f63ed0653003b0a7a6bd8dbe9a6c6312208e8a28dd6586c5",
+        "size": 490
+      },
+      "var/bf_object.var": {
+        "sha256": "c41c748d2718fb04ac3fbaac96e298d43682a809be5da26202a2c687997d999c",
+        "size": 1359
+      },
+      "var/build_group.var": {
+        "sha256": "8b541381bcd8cd6d58d9669e583ab56d8dbcff8b89757b1ec23ea5d8728840c1",
+        "size": 872
+      },
+      "var/camp_event.var": {
+        "sha256": "4ac2adb89f21efc3d8ea13b53d4ccb5dfea9ba163b732ea5c748452ecbee2185",
+        "size": 421631
+      },
+      "var/campaign_dialog.var": {
+        "sha256": "416a8e5d3594ce808c864bf1313ec70e840d36c9d48e400667549cf9cc08aee7",
+        "size": 466598
+      },
+      "var/castle.var": {
+        "sha256": "f6834706bca22c9cdf1a1a121f80332006063f7f5d3ed8d1cc9e2bc10180b63b",
+        "size": 38016
+      },
+      "var/credits.var": {
+        "sha256": "668784fd0bf5e41b3c9fc7108e14e59cb8b311d60c5527a2544262cf5edfb1d9",
+        "size": 2715
+      },
+      "var/defender.var": {
+        "sha256": "075f4917beec6e2c6876b1ded2135d195e68ffcc5f08fe89f55183a7c7ee7445",
+        "size": 53363
+      },
+      "var/dialog.var": {
+        "sha256": "f20f6b64599b6403c7130b81ec553facebfc24cc97a6919d014cbca37ce8cc08",
+        "size": 785968
+      },
+      "var/difficulty.var": {
+        "sha256": "2ac05048ca1302454d38dcf6aadaf204cbedd063284e644b9d749daaa0195592",
+        "size": 1571
+      },
+      "var/effects.var": {
+        "sha256": "ad0983b0f5d3a97da868fa019f9c1c6ba99b1a45a4ca0ba108f9bf7b9eb183f0",
+        "size": 15292
+      },
+      "var/encounter.var": {
+        "sha256": "8841ee55d680df6157b223405e5e0b302c24474ff11beb7f35d42aa8e5329a08",
+        "size": 420701
+      },
+      "var/event.var": {
+        "sha256": "325f69ca785bdd189bc4e7f9e891f1fd7970a42327937a0e59dc046d6217227c",
+        "size": 730023
+      },
+      "var/group_coord.var": {
+        "sha256": "e9f43cbf9bbeada365d45e94286be2d61cda12232da3e5c256c53c1b037fae93",
+        "size": 335
+      },
+      "var/guard.var": {
+        "sha256": "d376930697f2c3122d21d11fc5b7b20cbf6705731580d6842d348810832c1cb9",
+        "size": 110312
+      },
+      "var/guard_type.var": {
+        "sha256": "a2518bcb90518fa435195d8efb417f2bd7c6112228edc7816f2605d0c935be76",
+        "size": 16458
+      },
+      "var/heroPrice.var": {
+        "sha256": "c4d9c8f02a6f627682d2ebbf4967b27ee579e01675e42a8fe174907702e89adc",
+        "size": 123
+      },
+      "var/hero_advice.var": {
+        "sha256": "12f71c5f34142dbae2ad080374d9b8121a79b09413fa55aabda704dcb14451bd",
+        "size": 1712
+      },
+      "var/hero_bonus.var": {
+        "sha256": "a628cf2265f39f3b15b7a5b67e42d66503e59d20997fb8ce7c06b7af00fb66d6",
+        "size": 1870
+      },
+      "var/hero_class.var": {
+        "sha256": "93b4caaeaf07c52e1362116fa25e322ffa9e79c568e29d80ea7dde5f244702e3",
+        "size": 4489
+      },
+      "var/inner_build.var": {
+        "sha256": "419a76254a79c29540b3fed2918566a80e16a3c2a943614a7e4c59d542c85eec",
+        "size": 81282
+      },
+      "var/item.var": {
+        "sha256": "ef6aa721c716e3410484f0e963ae9427474a9758ed20a0b82097a91e872aeff4",
+        "size": 174666
+      },
+      "var/item_set.var": {
+        "sha256": "bcd141c5ee6e256056dee71cee9fce07b6cb8973146545825ab94f93e114b563",
+        "size": 16951
+      },
+      "var/item_slot.var": {
+        "sha256": "56f451dd024c5bcccd07857abd89960fc1ab7f22d1e5079f9b48a42337d45860",
+        "size": 306
+      },
+      "var/item_type.var": {
+        "sha256": "42993765b944431ece4dc0e42fd4d24449dccff109dfca04292acf17cf2a6a71",
+        "size": 402
+      },
+      "var/landmark.var": {
+        "sha256": "62866beec4bfd42a203fbbe7ae72d2de91f5a1472b3f2d01e6609467db4aa602",
+        "size": 2814
+      },
+      "var/mapobject.var": {
+        "sha256": "20db57b93adf9cfb1d80ff3fcad5d737eac0ec7b4b888991d5c8ff847e852add",
+        "size": 41589
+      },
+      "var/medal.var": {
+        "sha256": "feac82e045cfc098cc23c39a56f2ff345ea67063c706339fa88327df2f8bdd92",
+        "size": 3568
+      },
+      "var/mercenary.var": {
+        "sha256": "d5fcf9e87e2d4b598816ed99da80c56069769381ccd7a168022bbef7f5248509",
+        "size": 449
+      },
+      "var/names.var": {
+        "sha256": "b8b1952980ce39b9f1075d9428ae50bd59e4051e0ffec8888d5a63a8f9dc136c",
+        "size": 1115
+      },
+      "var/names_woman.var": {
+        "sha256": "04f398643eedca60fc085c65541f0983d7ca0151e735eac3f683adb9461dee38",
+        "size": 582
+      },
+      "var/outer_build.var": {
+        "sha256": "8af45122215adf6a5402878ef4eb779eeac22b041680b8ecc9ae5e3107648fc7",
+        "size": 30081
+      },
+      "var/phrases.var": {
+        "sha256": "e64492afb19cd8577a4c01c399d0c41288eba988d31c8ced13a50ea5d351ae2c",
+        "size": 20343
+      },
+      "var/players.var": {
+        "sha256": "47485c352313e240e82dd60bf6f4440b752dd2d07cd5a6fd28e88f18383915d4",
+        "size": 11042
+      },
+      "var/prefix.var": {
+        "sha256": "76617ca78385580e236c40462d967538f3e98ae8294ecac5f0340345f9154221",
+        "size": 970
+      },
+      "var/province_level.var": {
+        "sha256": "bbd21fa9b47e591ffe5ebb2765b54d7c1ecb445071fb354faad6b6dc56084ede",
+        "size": 801
+      },
+      "var/province_name.var": {
+        "sha256": "e8587c53659bd0097d1ea2e47f97fc3ce6921cf47e1a4792867caa0d8773f7ac",
+        "size": 50413
+      },
+      "var/province_type.var": {
+        "sha256": "7aa88dad78eaec8edf3e688bbfaaaf22402c586f2dcffe66f9f990165a4898b8",
+        "size": 12924
+      },
+      "var/quest.var": {
+        "sha256": "84434d1045de625ad59d9c30283aedcc9d0e762d8d85c88bb85f89a8a970107c",
+        "size": 21758
+      },
+      "var/question.var": {
+        "sha256": "b2e9151d99edc78db7f40c49ce2e7422cc4dab64c934c2b97d84dae5dce9997d",
+        "size": 27151
+      },
+      "var/race.var": {
+        "sha256": "593de2b5ad23d548970297d6174e81e73a7e40c83ff6b57c26ddee632ff06f91",
+        "size": 2836
+      },
+      "var/resource.var": {
+        "sha256": "f7dd18e55a6367adaf71276e12c6104adf5d8a7c5db18c90e45c911181ffcf57",
+        "size": 534
+      },
+      "var/ritual.var": {
+        "sha256": "10e546fe59ba366c57b3fbff970b9852a797151b6296a4e5c9f43d2fa9723f9d",
+        "size": 11452
+      },
+      "var/ruler_nick.var": {
+        "sha256": "3dc44b2d613de108ca6daf019ce21ca68c019f6c1220a8a5a548a898bd617efe",
+        "size": 744
+      },
+      "var/ruler_title.var": {
+        "sha256": "c120bc346953e636d68193728de1961d5a0896c2ef5539c25f9fb3e9e5b3aca2",
+        "size": 708
+      },
+      "var/shard.var": {
+        "sha256": "836d24e23abe5d5a8ce1bf194170c6886808f936f0c701ab3699c49228a589bb",
+        "size": 419
+      },
+      "var/shard_bonus.var": {
+        "sha256": "f6f5b1755dfb12aa84015e27bf923170c7cefaccd16f3b3a4b69b5cf4c5fd56d",
+        "size": 4408
+      },
+      "var/site.var": {
+        "sha256": "92f545ef197bafd2fff759faad04abd0ba103087383b16b9502b5aa265829cf7",
+        "size": 70992
+      },
+      "var/skill.var": {
+        "sha256": "284f9f4364a6b4f7505bf5b71d20d0bc8401af50962f7747c4807708bef635e3",
+        "size": 7154
+      },
+      "var/spell.var": {
+        "sha256": "67eceeb70f4f9f977df28debc231506afabb8f09689eab957d0b636219553eb2",
+        "size": 188086
+      },
+      "var/stat.var": {
+        "sha256": "8903b136e1c9cfca6b029f541d308c6c2d1d383819a2fca8a706497fd4207151",
+        "size": 542
+      },
+      "var/stat_progress.var": {
+        "sha256": "c83110e376be9d2354083e8a552c4da8564d2abc71e5ec552a22b6d946042b4d",
+        "size": 937
+      },
+      "var/terr_layer.var": {
+        "sha256": "ddd352362cec540ac5c139e93723b080085e4d8da02121ce92ac21fd49fbeb1d",
+        "size": 183
+      },
+      "var/terrain.var": {
+        "sha256": "42f0d1c10accfa81294405cccde046e332915862cc217dd43f71c9c56adc3c91",
+        "size": 732
+      },
+      "var/unit.var": {
+        "sha256": "145b0de0759b2ec35c911ec5aae9a25614471ecb6f1aece070053a40aa2f0316",
+        "size": 538408
+      },
+      "var/unit_class.var": {
+        "sha256": "058473b68679ad669f827ac82034b0b2ec9d35f9462fbae6874b506963f2e360",
+        "size": 189
+      },
+      "var/unit_subtype.var": {
+        "sha256": "083e55bc510b30c2b536d13f516ee87000768ddef38eedbe50a1b18fa5e45731",
+        "size": 728
+      },
+      "var/unit_type.var": {
+        "sha256": "5c55536b84d690ee6c87dd86c265e54eca8767129cda745f64bc08dad20309a9",
+        "size": 138
+      },
+      "var/unit_upg.var": {
+        "sha256": "d4839ec52c5befc59a53a107f357cdebb39e79c8a432e01a0784488bb6c067f9",
+        "size": 92106
+      },
+      "var/yuplay.var": {
+        "sha256": "05db87581750b0e1477a8e7dfdc6869232bf927aaf2429eeff5d5a8749ba8539",
+        "size": 1921
+      }
+    },
+    "id": "nh-26.0620.f01"
+  },
+  "observation": {
+    "attribution": "owner NH; menu version 25.0101; other captures provisional",
+    "count": 42,
+    "files": {
+      "001.webp": {
+        "sha256": "8ea2c3c8588219347ba613cf98907cbefc89b6060a33b1166d2274a66acb3699",
+        "size": 322040
+      },
+      "002.webp": {
+        "sha256": "2967b24f1caa58660b5663eb9014c5dd8d82b3ab3ef5129f3e19377d9b348667",
+        "size": 250680
+      },
+      "003.webp": {
+        "sha256": "5c014c4d11bfbd0b09b990419f0fadce0219e337d11032be7f8aedf85e3c9271",
+        "size": 205464
+      },
+      "004.webp": {
+        "sha256": "ec853e39d731f87bab91a97d786f2e769f5091f028906e95d157ca7b076c2c47",
+        "size": 280240
+      },
+      "005.webp": {
+        "sha256": "4b16e57e57c9c9d6e6801fb81290879e3feba085d7e3c63bcbc8d7ade859a2e5",
+        "size": 158672
+      },
+      "006.webp": {
+        "sha256": "7405e907ab1c98127cc90f883323afbd419395e00e3d20a3d2070545ed267c13",
+        "size": 155410
+      },
+      "007.webp": {
+        "sha256": "e257b5186c9f48ceb8618f0d20070cbb95ffc04d4e2297ee8ddc13c511efaefc",
+        "size": 180916
+      },
+      "008.webp": {
+        "sha256": "4fea73959363d0a0a88eb11df128492cc17254b0475b0fb6e3fc09b3cffb83ce",
+        "size": 186856
+      },
+      "009.webp": {
+        "sha256": "9bde0e507821c0778ab8d63cb7eddca0f00f04dfc6895278977f965fbc40bfc1",
+        "size": 216794
+      },
+      "010.webp": {
+        "sha256": "11f3c31cbac79d60906dc16de832d5d88fe38eb2b841ab5f13ab0ec5515af455",
+        "size": 228702
+      },
+      "011.webp": {
+        "sha256": "f5e24e710e44856aec44e362df6d4934f0791265cf9c5ab97727d1f35da14520",
+        "size": 155468
+      },
+      "012.webp": {
+        "sha256": "29710bdefbdc63438015035a6a97b389035922dbfd4a6e637c37d2aab806f50d",
+        "size": 254122
+      },
+      "013.webp": {
+        "sha256": "36a37a9ceda908f2eb71648ecb66ae04ef013a35734b46f714326703a3b5b145",
+        "size": 224456
+      },
+      "014.webp": {
+        "sha256": "09094116d4969f2521fdbb2fe935a135f5fb5f4ae279bb91f67229692985d7e6",
+        "size": 256554
+      },
+      "015.webp": {
+        "sha256": "d3b61da496855f150f76cb9cf5964ef0eb83f3f3890bd4a80e12c7273d5c7c91",
+        "size": 292320
+      },
+      "016.webp": {
+        "sha256": "32943c1784d07df143974aea40d43e7f50707c2a2930dc10759d310a4071ff7c",
+        "size": 194288
+      },
+      "017.webp": {
+        "sha256": "dbe7f10739fb0bef55b0464849038df6630f3fd323f02b0a4e81af8d7686fb55",
+        "size": 196590
+      },
+      "018.webp": {
+        "sha256": "a904ad68fe3d9cf3cb14704d679d1c279282228ea4da1443f399a300ec9feeeb",
+        "size": 209862
+      },
+      "019.webp": {
+        "sha256": "dc9a0a9daf238356b68d8f20cf91caf5600d83a5fdad59cc88559812abf4a566",
+        "size": 143002
+      },
+      "020.webp": {
+        "sha256": "6635a71bbe368d083b99ad63d54bc57b675bc8bb182009f32a44898451435ef7",
+        "size": 289508
+      },
+      "021.webp": {
+        "sha256": "0caa80c44b02d721386333c58498f0798260be6c407e9cb7b554d5ab9cbb4644",
+        "size": 207156
+      },
+      "022.webp": {
+        "sha256": "f785e721137d27ec5e5e8f8b9ff434ebc7bbb6862a4a6208c3ac0e5c1082941f",
+        "size": 271202
+      },
+      "023.webp": {
+        "sha256": "187f28f6dd9d08f3e3414816021517e4e76cb4c875889e85754e6f7af55bd19e",
+        "size": 269236
+      },
+      "024.webp": {
+        "sha256": "909fff2deeaea61597b89954a128c8f1e3bce8a44de567496af436abef8075a4",
+        "size": 273808
+      },
+      "025.webp": {
+        "sha256": "d84f64ade3ecf5fa48d2bb32d7f368aa5eb4ee0559e2b3e36ea1bab9ec3ae64b",
+        "size": 272078
+      },
+      "026.webp": {
+        "sha256": "b019d0be20640a83b5ce405886c844ac32c070b7897f374a4b86cac2257bfda4",
+        "size": 321988
+      },
+      "027.webp": {
+        "sha256": "b93f01d1993158891a6b4996280ce13907036b86f468adcbd88bc13829141d5e",
+        "size": 282270
+      },
+      "028.webp": {
+        "sha256": "1b28b5738ef3f766979faadeb313de69ea7dad392f9e111d2eb3369ec6975179",
+        "size": 338132
+      },
+      "029.webp": {
+        "sha256": "a340230f0a95d499566358cec21c20455dece70ee5e3e610611c19f6c037faf3",
+        "size": 267356
+      },
+      "030.webp": {
+        "sha256": "1ef0617ee1da594e065ffbdedf58fd46f49297d084982704033e46cc0faddbf3",
+        "size": 288248
+      },
+      "031.webp": {
+        "sha256": "b01186437a8911584164776ecc9e0169262901b124eb765a286c7f743654cec7",
+        "size": 281490
+      },
+      "032.webp": {
+        "sha256": "08d60997d3f6f827785fa07114f1314510cc2009fc665ceb7d0ed0c117390616",
+        "size": 292422
+      },
+      "033.webp": {
+        "sha256": "5afdfd640e1036e7152f37485c50049a1884227d97881bf259f8c2204512a7c7",
+        "size": 265954
+      },
+      "034.webp": {
+        "sha256": "29a73fe99551934313c895c01e607e6b06e8f1712399b4f217a6fd6bda4267d9",
+        "size": 248004
+      },
+      "035.webp": {
+        "sha256": "e477b60c06a805ea3a87e29933fe04221e81db3d61d9096393e9c0aa74586c2a",
+        "size": 185590
+      },
+      "036.webp": {
+        "sha256": "f8e5127446c4a13a50bf84704bcc8afc833e6c6edb1bc0c22731988938608da2",
+        "size": 241584
+      },
+      "037.webp": {
+        "sha256": "1f720abe1b812f81dbb1afa9fc76f6cce621bee6814941b6352b7fa3eefa2458",
+        "size": 129812
+      },
+      "038.webp": {
+        "sha256": "4b867f7e4969299afd507145878a6cb1ff4c772a5e3bc756b39aaffa657b8996",
+        "size": 127952
+      },
+      "039.webp": {
+        "sha256": "889a298265fe41c502ed7e19a2486ed4d3cff597c1890f56e2f67c3f22c973f6",
+        "size": 200736
+      },
+      "040.webp": {
+        "sha256": "9bb7eec7a03ff8661beb1a757899a525f2a76a3d6c6e2277eccd71814162f3bd",
+        "size": 215212
+      },
+      "041.webp": {
+        "sha256": "424f15c381649da6ff315d80ce2b08813750af151880bcc25ca8bdd4914006e8",
+        "size": 245488
+      },
+      "042.webp": {
+        "sha256": "ff81e80ffb9f6d55c7daaf610e6b9308efb4d21fd43c6eecef49b124eaca6db3",
+        "size": 219068
+      },
+      "index.json": {
+        "sha256": "f098c792fc480082bfee3fdd6cd5dd12a96aeef46a096862ad17e083e118c83d",
+        "size": 23067
+      },
+      "notes.md": {
+        "sha256": "4572108a26760222fd9084dcaddff3c9bf4fe50b9dc8b0378772f2b604b83781",
+        "size": 12085
+      }
+    },
+    "id": "NH-001",
+    "version": "nh-25.0101"
+  }
+}

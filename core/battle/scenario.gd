@@ -19,6 +19,7 @@ extends RefCounted
 ## charge; stamina scales the ordinary attack; the RNG rolls it; defence reduces
 ## it; then charge is added. Reproduction is evidence the whole chain agrees.
 
+const Facts := preload("res://core/battle/battle_facts.gd")
 const PROFILE_GENESIS := "genesis"
 const PROFILE_NEW_HORIZONS := "new_horizons"
 const PROFILE_NATIVE := "native"
@@ -75,6 +76,7 @@ var observations: Array[BattleObservation] = []
 var combat: CombatContext
 var _death_replacement_resolver: GenesisDeathReplacementResolver
 var _action_composition: Dictionary = {}
+var _facts: Facts
 var _inline_action_ids: Dictionary = {}
 
 var rng: Variant
@@ -607,9 +609,29 @@ func environment(unit: Combatant) -> Array:
 		Callable(self, "side_of"))
 
 
+func enable_battle_facts() -> bool:
+	if state == null or state.round_number != 0 or _facts != null:
+		return false
+	_facts = Facts.new(state)
+	return _facts.error.is_empty()
+
+
+func battle_facts() -> Dictionary:
+	var error := "battle facts disabled"
+	if _facts != null:
+		error = _facts.error
+		if error.is_empty():
+			if runtime_error.is_empty() and state.round_number > 0:
+				return _facts.snapshot(state.round_number, units)
+			error = "battle not started or halted"
+	return {"ok": false, "error": error, "participants": {}}
+
+
 ## Existing aura upkeep. Status duration is intentionally absent: its automatic
 ## lifecycle clock and ordering remain unresolved pending R13 observation.
 func _round_upkeep() -> void:
+	if _facts and not auras_by_source.is_empty():
+		_facts.refuse("unsupported aura upkeep")
 	for side in state.sides:
 		# A battle-owned final death may erase itself from this roster.
 		for unit in side.units.duplicate():
@@ -955,9 +977,12 @@ func cmd_move(unit: Combatant, col: int, row: int) -> void:
 	var cost := int(plan["cost"])
 	field.remove_occupant(start)
 	field.place(unit, goal)
+	var stamina_before := unit.stamina
 	var move_trace := ActionPoints.spend_move(unit, cost,
 		int(plan["stamina_cost"]), Damage.has_effective_modifier_semantic(
 			unit, ModifierSemantic.Query.STAMINA_MUTATION_SUPPRESSED, combat))
+	if _facts:
+		_facts.spend(unit, stamina_before)
 	ScenarioNumericOrdering.append_traces(log, [move_trace])
 	_observe(BattleObservation.Kind.MOVE, unit.instance_id, unit.instance_id)
 	emit("%s moves to %s (%d steps, %d total this round)"
@@ -1009,9 +1034,12 @@ func _approach(unit: Combatant, target: Combatant) -> bool:
 	var cost := int(plan["cost"])
 	field.remove_occupant(here)
 	field.place(unit, destination)
+	var stamina_before := unit.stamina
 	var move_trace := ActionPoints.spend_move(unit, cost, _path_stamina(path),
 		Damage.has_effective_modifier_semantic(
 			unit, ModifierSemantic.Query.STAMINA_MUTATION_SUPPRESSED, combat))
+	if _facts:
+		_facts.spend(unit, stamina_before)
 	ScenarioNumericOrdering.append_traces(log, [move_trace])
 	_observe(BattleObservation.Kind.MOVE, unit.instance_id, unit.instance_id)
 	emit("%s closes to %s (%d steps)" % [unit.label(), _at(unit), path.size()])
@@ -1041,10 +1069,14 @@ func _strike(unit: Combatant, target: Combatant, kind: Combatant.AttackKind,
 		attack_context: Variant = null, primary_melee_charge: Variant = null,
 		spend_attack_cost: bool = true) -> Counterattack.Exchange:
 	var visual_state := _command_state()
+	var stamina_before := unit.stamina
 	var ex := ScenarioNumericOrdering.resolve_exchange(
 		log, unit, target, rng, kind, attack_context, primary_melee_charge,
 		spend_attack_cost, combat)
 
+	if _facts:
+		_facts.spend(unit, stamina_before)
+		_facts.exchange(unit, target, kind, ex, state.round_number)
 	for index in ex.order.size():
 		var entry: Array = ex.order[index]
 		var source := unit.instance_id if entry[0] == "attack" else target.instance_id
@@ -1204,6 +1236,8 @@ func cmd_action(unit: Combatant, action_id: String,
 
 	var action: Action = prepared["action"]
 	var plan: ActionExecutionPlan = prepared["plan"]
+	if _facts:
+		_facts.refuse("unsupported action activity: " + action_id)
 	var operation_names: Array[String] = []
 	for operation in plan.operations():
 		operation_names.append(String(operation.kind))
