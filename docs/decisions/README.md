@@ -15,6 +15,7 @@ claims. Read the actual decision and relevant acceptance record for exact scope.
 | [DELIB-0006](../deliberations/0006-status-prevents-action-authority/decision.md) | decided | Capability-specific restrictions checked by each command; no universal prevents_action gate; legacy bindings remain evidence-bounded. |
 | [DELIB-0007](../deliberations/0007-genesis-death-replacement-ownership/decision.md) | decided | Dedicated profile/content-qualified Genesis tier mapping and strict/permissive loading; no inferred NH replacement rule. |
 | [DELIB-0008](../deliberations/0008-python-oracle-scope/decision.md) | decided | GDScript production runtime; permanent selective Python oracle (O1–O4), not automatic feature mirroring. |
+| [DELIB-0009](../deliberations/0009-rust-simulation-ownership/decision.md) | decided | Rust-first simulation; incremental single-owner migration; DELIB-0008 oracle rules retained. |
 
 All briefs, positions, reciprocal reviews, decisions and lifecycle metadata
 remain in [deliberations/](../deliberations/README.md). Positions and historical

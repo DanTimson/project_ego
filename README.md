@@ -52,10 +52,15 @@ The repository root is the Godot project root. The accepted CX-038 runtime is
 `4.8.stable.official.6b1d9928d`. Set `GODOT_BIN` to that executable, not a
 system default. Godot 4.3 remains the historical CX-037 rollback reference.
 
+CX-039 requires the native extension before import, tests or launch. Install
+Rust 1.100.1 via rustup (Linux x86_64; Windows export additionally needs
+`x86_64-pc-windows-gnu` and `x86_64-w64-mingw32-gcc`). Rebuild after Rust edits.
+See [native ownership and validation](docs/CX039_RUST_FOUNDATION.md).
 Launch the menu or a direct development scene:
 
 ```sh
 export GODOT_BIN=/absolute/path/to/Godot_v4.8-stable_linux.x86_64
+python3 tools/build_native.py --source-root "$PWD" --target linux
 "$GODOT_BIN" --version
 "$GODOT_BIN" --headless --path . --import
 "$GODOT_BIN" --path .
@@ -126,7 +131,7 @@ compatibility/reference layer, not a second full production runtime by default
 
 Repository map:
 
-- `core/` — pure GDScript model, rules, content, and battle state.
+- `core/` — GDScript model, content and battle state; grid search and RNG delegate to `native/rust/`.
 - `oracle/` — Python reference implementation, deterministic scenario machinery,
   and oracle tests.
 - `tests/` — headless GDScript parity, integration, UI, and tactical-slice tests.

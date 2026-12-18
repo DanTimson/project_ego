@@ -1,9 +1,11 @@
 # Status — Project EGO
 
 This is the live implementation/compatibility coverage map, not a release claim.
-Baseline: accepted CX-038 on Godot `4.8.stable.official.6b1d9928d`, retaining
-CX-036 simulation behavior and the CX-037 isolated architecture experiments;
-update the relevant coverage cells when new
+Baseline: accepted [CX-039](CX039_RUST_FOUNDATION.md) on Godot
+`4.8.stable.official.6b1d9928d`: required production Rust weighted search and
+both RNG state machines with GDScript facades. Retains the accepted CX-036
+simulation behavior and CX-037 isolated architecture experiments; update the
+relevant coverage cells when new
 work is accepted. See [documentation navigation](README.md) for topic ownership
 and [the task queue](CODEX_WORK_QUEUE.md) for review states. Detailed historical
 status prose remains in [the CX-034 snapshot](history/status/CX-034-STATUS.md).
@@ -108,6 +110,12 @@ Windows pair passed actual executable smokes, and the owner reported that
 in-game presentation was satisfactory. Independent portable Godot: 63
 passes / one missing-pack skip. No production Rust or rules migration. See
 [CX-038 closeout](CX038_GODOT_MODERNIZATION.md#independent-review-and-acceptance).
+CX-039 is DONE after independent source review, the fatal-refusal correction,
+repeat native and standing gates (portable Python 430/9, Godot 64/1; content
+Python 437/2, Godot 65/0), Windows package pair and satisfactory interactive
+owner review. Rust ownership is limited to this migration boundary; no new
+compatibility or release claim. See
+[CX-039 closeout](CX039_RUST_FOUNDATION.md#independent-review-and-acceptance).
 Milestone 0.2 is a separate historical released
 prototype (`aa0de561f53889d2465fd75c80a3a3f40c986f0d`); acceptance of later native
 milestones is not a new packaged release or a declaration of full compatibility.

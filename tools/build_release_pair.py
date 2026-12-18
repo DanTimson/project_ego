@@ -17,11 +17,11 @@ if str(REPOSITORY_ROOT) not in sys.path:
     sys.path.insert(0, str(REPOSITORY_ROOT))
 
 from tools import build_demo
-from tools.build_demo import BuildError, EXE_NAME, PCK_NAME
+from tools.build_demo import BuildError, DLL_NAME, EXE_NAME, PCK_NAME
 
 
 SCHEMA = "project-ego-release-pair"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 def pair_manifest_path(repo: Path, milestone: str) -> Path:
@@ -83,9 +83,10 @@ def verify_release_pair(public_artifact: Path, private_artifact: Path, repo: Pat
             raise BuildError("public/private BUILD.json metadata differs")
         exe_match = runtime["public"][EXE_NAME] == runtime["private"][EXE_NAME]
         pck_match = runtime["public"][PCK_NAME] == runtime["private"][PCK_NAME]
-        if not exe_match or not pck_match:
-            changed = EXE_NAME if not exe_match else PCK_NAME
-            raise BuildError(f"public/private runtime identity mismatch for {changed}")
+        dll_match = runtime["public"][DLL_NAME] == runtime["private"][DLL_NAME]
+        for name in build_demo.RUNTIME:
+            if runtime["public"][name] != runtime["private"][name]:
+                raise BuildError(f"public/private runtime identity mismatch for {name}")
 
         try:
             built_at = str(public_common["built_at"])
@@ -102,7 +103,8 @@ def verify_release_pair(public_artifact: Path, private_artifact: Path, repo: Pat
             "godot_version": public_common["godot_version"],
             "built_at": built_at,
             "source_date_epoch": epoch,
-            "runtime_identity": {"exe_payloads_match": exe_match, "pck_payloads_match": pck_match},
+            "runtime_identity": {"exe_payloads_match": exe_match, "pck_payloads_match": pck_match,
+                                 "dll_payloads_match": dll_match},
             "artifacts": {},
         }
         for mode in ("public", "private"):
@@ -114,6 +116,7 @@ def verify_release_pair(public_artifact: Path, private_artifact: Path, repo: Pat
                 "sha256": build_demo.sha256_file(artifacts[mode]),
                 "exe_sha256": runtime[mode][EXE_NAME],
                 "pck_sha256": runtime[mode][PCK_NAME],
+                "dll_sha256": runtime[mode][DLL_NAME],
                 "inventory": zip_inventories[mode],
                 "validation": validation,
                 "runtime_smoke": {"passed": True},

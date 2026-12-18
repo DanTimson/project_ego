@@ -12,46 +12,22 @@ extends RefCounted
 ##     stream seed  :  fnv1a(name) XOR (seed * 2654435761), forced odd-nonzero
 ##     step         :  s = (1103515245 * s + 12345) mod 2^31
 ##
-## STATUS: the original generator is no longer unknown — it is the MSVC CRT
-## recurrence, implemented in core/legacy_rng.gd from docs/LEGACY_RNG.md.
-## This class is NOT a candidate for Genesis parity: named streams are
-## structurally incompatible with a single shared CRT state. They remain
-## available for isolated tests and an explicitly native deterministic mode.
-## unidentified (OPEN_QUESTIONS item 4). The roll surface is deliberately this
-## narrow so replacing it is a one-file change.
+## Native profile only. Rust owns each instance's numerical state.
 
-const FNV_OFFSET: int = 2166136261
-const FNV_PRIME: int = 16777619
-const MASK32: int = 0xFFFFFFFF
-const MASK31: int = 0x7FFFFFFF
+var _native := EgoNamed.new()
+var _streams: Dictionary:
+	get: return _native.streams(false)
+var calls: Dictionary:
+	get: return _native.streams(true)
 
-var _seed: int
-var _streams: Dictionary = {}
-var calls: Dictionary = {}
 
 func _init(p_seed: int) -> void:
-	_seed = p_seed & MASK32
+	_native.reset(p_seed)
+
 
 static func fnv1a(text: String) -> int:
-	var h: int = FNV_OFFSET
-	for b in text.to_utf8_buffer():
-		h = ((h ^ b) * FNV_PRIME) & MASK32
-	return h
+	return NativeReply.require(EgoNamed.fnv1a(text))
 
-func _state(stream: StringName) -> int:
-	if not _streams.has(stream):
-		var mixed: int = (_seed * 2654435761) & MASK32
-		var s: int = (fnv1a(String(stream)) ^ mixed) & MASK31
-		_streams[stream] = s if s != 0 else 1
-		calls[stream] = 0
-	return _streams[stream]
 
-## Uniform integer in [0, x-1]. Returns 0 for x <= 1.
 func roll(x: int, stream: StringName = &"combat") -> int:
-	if x <= 1:
-		return 0
-	var s: int = _state(stream)
-	s = (1103515245 * s + 12345) & MASK31
-	_streams[stream] = s
-	calls[stream] = int(calls[stream]) + 1
-	return s % x
+	return NativeReply.require(_native.roll(x, String(stream)))

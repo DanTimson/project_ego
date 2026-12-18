@@ -78,11 +78,15 @@ policy metadata for every standing implementation/tool module:
 The inventory is not a public API or permanent module entitlement. No class permits
 feature expansion by default: a CX-019+ implementation contract must declare its
 Python-oracle scope, and reclassification requires deliberate review rather than
-silent drift. GDScript remains the only complete production runtime by default.
+silent drift. DELIB-0009 makes pure Rust the default migration target. In the
+[accepted CX-039](CX039_RUST_FOUNDATION.md) `ego_core` alone owns weighted
+search and both RNG state machines. `ego_gdext` translates owned values.
+Godot 4.8 and GDScript retain all other runtime boundaries; Python remains an
+independent reference, not a selectable backend.
 
 ### `core/`
 
-Pure GDScript model and rules:
+GDScript model, rules and required native facades:
 
 - `RefCounted` data and services;
 - no Nodes or scene-tree access;

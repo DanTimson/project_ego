@@ -145,6 +145,18 @@ func load_build_metadata(path: String = "") -> Dictionary:
 
 
 func _run_export_smoke() -> void:
+	var field := Battlefield.new(2, 1)
+	var step := Vector2i.RIGHT
+	if (EgoGrid.identity() != "ego_core/1"
+			or field.path(Vector2i.ZERO, step) != [step]
+			or field.reachable(Vector2i.ZERO, 1).get(step) != 1
+			or Rng.new(42).roll(100, &"attack") != 72
+			or LegacyRng.new(1).next_u15() != 41):
+		push_error("native simulation vector failed")
+		get_tree().quit(1)
+		return
+	print("NATIVE_SMOKE PASS ego_core/1")
+
 	var packed := load(TACTICAL_SCENE) as PackedScene
 	if packed == null:
 		push_error("DEMO_SMOKE tactical scene failed to load")

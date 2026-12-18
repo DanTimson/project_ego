@@ -16,6 +16,7 @@ if str(REPOSITORY_ROOT) not in sys.path:
 
 from tools.build_demo import (
     BuildError,
+    DLL_NAME,
     EXE_NAME,
     PCK_NAME,
     compare_runtime_with_zip,
@@ -87,6 +88,7 @@ def metadata(mode: str) -> dict[str, str]:
 
 def make_package(root: Path, mode: str, asset_root: Path | None = None) -> Path:
     root.mkdir()
+    (root / DLL_NAME).write_bytes(b"MZsynthetic")
     (root / EXE_NAME).write_bytes(b"identical engine")
     (root / PCK_NAME).write_bytes(b"identical pck")
     write_package_documents(root, metadata(mode))
@@ -370,7 +372,7 @@ def test_exported_smoke_grants_owner_execute_before_launch(
         assert exe.read_bytes() == b"synthetic executable"
         return subprocess.CompletedProcess(
             command, 0,
-            "DEMO_SMOKE PASS\nlocal tactical asset index absent; using placeholders",
+            "NATIVE_SMOKE PASS ego_core/1\nDEMO_SMOKE PASS\nlocal tactical asset index absent; using placeholders",
         )
 
     monkeypatch.setattr("tools.build_demo.subprocess.run", fake_run)
@@ -391,3 +393,17 @@ def test_exported_smoke_still_rejects_missing_marker(
 
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-q"]))
+
+
+@pytest.mark.parametrize("extra", ["alien.dll", "bin/ego_gdext.dll", "lib.so", "x.pdb"])
+def test_only_flat_native_dll(tmp_path, extra):
+    root = make_package(tmp_path / "release", "public")
+    path = root / extra
+    path.parent.mkdir(exist_ok=True)
+    path.write_bytes(b"MZ")
+    with pytest.raises(BuildError, match="unexpected native"):
+        scan_release_tree(root, "public")
+    path.unlink()
+    (root / DLL_NAME).unlink()
+    with pytest.raises(BuildError, match="missing"):
+        scan_release_tree(root, "public")

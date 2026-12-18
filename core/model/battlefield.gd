@@ -186,80 +186,29 @@ const _BIG := 1 << 30
 ## sort accident: equal-cost routes must resolve the same way every run.
 func path(start: Vector2i, goal: Vector2i, ignore_occupants: bool = false,
 		max_cost: int = -1) -> Array[Vector2i]:
-	var empty: Array[Vector2i] = []
-	if not tiles.has(start) or not tiles.has(goal) or start == goal:
-		return empty
-
-	var frontier: Array = [[0, 0, start]]
-	var came_from: Dictionary = {start: null}
-	var cost_so_far: Dictionary = {start: 0}
-	var counter: int = 0
-	var found := false
-
-	while not frontier.is_empty():
-		frontier.sort_custom(func(a, b):
-			return a[0] < b[0] if a[0] != b[0] else a[1] < b[1])
-		var top: Array = frontier.pop_front()
-		var cost: int = top[0]
-		var current: Vector2i = top[2]
-		if current == goal:
-			found = true
-			break
-		if cost > int(cost_so_far.get(current, _BIG)):
-			continue
-		for nxt in neighbours(current):
-			var t: Tile = tiles[nxt]
-			if not t.passable():
-				continue
-			if not ignore_occupants and t.occupant != null and nxt != goal:
-				continue
-			var new_cost: int = cost + t.move_cost
-			if max_cost >= 0 and new_cost > max_cost:
-				continue
-			if new_cost < int(cost_so_far.get(nxt, _BIG)):
-				cost_so_far[nxt] = new_cost
-				came_from[nxt] = current
-				counter += 1
-				frontier.append([new_cost, counter, nxt])
-
-	if not found and not came_from.has(goal):
-		return empty
-	var out: Array[Vector2i] = []
-	var node: Vector2i = goal
-	while node != start:
-		out.append(node)
-		node = came_from[node]
-	out.reverse()
-	return out
+	return NativeReply.require(EgoGrid.path(_projection(), start, goal, ignore_occupants, max_cost))
 
 
-## hex -> cost, for everything reachable within `budget` move points.
+## hex -> cost in first discovery order, including start.
 func reachable(start: Vector2i, budget: int, ignore_occupants: bool = false) -> Dictionary:
-	var frontier: Array = [[0, 0, start]]
-	var cost_so_far: Dictionary = {start: 0}
-	var counter: int = 0
-	while not frontier.is_empty():
-		frontier.sort_custom(func(a, b):
-			return a[0] < b[0] if a[0] != b[0] else a[1] < b[1])
-		var top: Array = frontier.pop_front()
-		var cost: int = top[0]
-		var current: Vector2i = top[2]
-		if cost > int(cost_so_far.get(current, _BIG)):
-			continue
-		for nxt in neighbours(current):
-			var t: Tile = tiles[nxt]
-			if not t.passable():
-				continue
-			if not ignore_occupants and t.occupant != null:
-				continue
-			var new_cost: int = cost + t.move_cost
-			if new_cost > budget:
-				continue
-			if new_cost < int(cost_so_far.get(nxt, _BIG)):
-				cost_so_far[nxt] = new_cost
-				counter += 1
-				frontier.append([new_cost, counter, nxt])
-	return cost_so_far
+	return NativeReply.require(EgoGrid.reachable(_projection(), start, budget, ignore_occupants))
+
+
+## Mutable tile fields and occupancy are read anew at every public query.
+func _projection() -> PackedInt64Array:
+	var data := PackedInt64Array()
+	if tiles.size() > 262144:
+		return PackedInt64Array([-1])  # Incomplete record: explicit native refusal.
+	data.resize(4 * tiles.size())
+	var i := 0
+	for h: Vector2i in tiles:
+		var t: Tile = tiles[h]
+		data[i] = h.x
+		data[i + 1] = h.y
+		data[i + 2] = t.move_cost
+		data[i + 3] = int(t.occupant != null)
+		i += 4
+	return data
 
 
 # -- occupancy ---------------------------------------------------------------

@@ -1,0 +1,11 @@
+id: DELIB-0009
+title: Rust-first production simulation ownership
+state: decided
+opened: 2026-12-18
+participants:
+  - human
+  - binary
+  - engine
+decision: decision.md
+supersedes:
+  - DELIB-0008

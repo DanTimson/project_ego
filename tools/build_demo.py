@@ -31,6 +31,8 @@ DIST_NAME = "dist"
 PRESET_NAME = "Windows Desktop x86-64"
 EXE_NAME = "Project EGO.exe"
 PCK_NAME = "Project EGO.pck"
+DLL_NAME = "ego_gdext.dll"
+RUNTIME = (EXE_NAME, PCK_NAME, DLL_NAME)
 INDEX_NAME = "index.json"
 MAPPING_NAME = "mapping.json"
 ASSET_CATEGORIES = ("units", "shadows", "portraits", "terrain", "decorations", "ui")
@@ -433,15 +435,22 @@ def engine_cache(repo: Path, head: str, version: str) -> Path:
 
 def validate_or_create_engine_cache(repo: Path, head: str, version: str,
                                     godot: str, source_stage: Path) -> Path:
+    # Compile only from the tracked archive, even on a cache hit: the manifest
+    # alone cannot authenticate a cached extension against these sources.
+    run_checked([sys.executable, "tools/build_native.py", "--source-root",
+                 str(source_stage.resolve()), "--target", "all"], source_stage, timeout=900)
+    expected = sha256_file(source_stage / "native/bin" / DLL_NAME)
     cache = engine_cache(repo, head, version)
     manifest_path = cache / "engine.json"
     if cache.exists():
         try:
             manifest = load_json(manifest_path)
-            require_keys(manifest, {"head", "godot_version", "exe_sha256", "pck_sha256"},
+            require_keys(manifest, {"head", "godot_version", "exe_sha256", "pck_sha256", "dll_sha256"},
                          "engine cache manifest")
             if (manifest["head"] == head and manifest["godot_version"] == version
                     and manifest["exe_sha256"] == sha256_file(cache / EXE_NAME)
+                    and not (cache / DLL_NAME).is_symlink()
+                    and manifest["dll_sha256"] == expected == sha256_file(cache / DLL_NAME)
                     and manifest["pck_sha256"] == sha256_file(cache / PCK_NAME)):
                 return cache
         except (BuildError, OSError):
@@ -449,7 +458,10 @@ def validate_or_create_engine_cache(repo: Path, head: str, version: str,
         shutil.rmtree(cache)
     export_output = source_stage.parent / "engine-export"
     export_engine(godot, source_stage, export_output)
+    if sha256_file(export_output / DLL_NAME) != expected:
+        raise BuildError("exported extension differs from staged native build")
     cache.mkdir(parents=True)
+    shutil.copyfile(export_output / DLL_NAME, cache / DLL_NAME)
     shutil.copyfile(export_output / EXE_NAME, cache / EXE_NAME)
     shutil.copyfile(export_output / PCK_NAME, cache / PCK_NAME)
     manifest = {
@@ -457,6 +469,7 @@ def validate_or_create_engine_cache(repo: Path, head: str, version: str,
         "godot_version": version,
         "exe_sha256": sha256_file(cache / EXE_NAME),
         "pck_sha256": sha256_file(cache / PCK_NAME),
+        "dll_sha256": expected,
     }
     manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n",
                              encoding="utf-8")
@@ -568,7 +581,7 @@ def validate_build_metadata(path: Path, mode: str) -> None:
 def scan_release_tree(root: Path, mode: str) -> list[str]:
     if mode not in ("public", "private"):
         raise BuildError(f"unsupported scan mode: {mode}")
-    required = {EXE_NAME, PCK_NAME, "README.txt", "BUILD.json", "BUILD.txt", "demo-info.txt"}
+    required = {*RUNTIME, "README.txt", "BUILD.json", "BUILD.txt", "demo-info.txt"}
     missing = [name for name in sorted(required) if not (root / name).is_file()]
     if missing:
         raise BuildError(f"release package is missing files: {missing}")
@@ -595,12 +608,18 @@ def scan_release_tree(root: Path, mode: str) -> list[str]:
     for path in files:
         relative = path.relative_to(root).as_posix()
         inventory.append(relative)
+        if (path.is_symlink() or (relative != DLL_NAME and path.suffix.lower() in {
+                ".dll", ".so", ".dylib", ".pdb", ".rs", ".rlib", ".a", ".o", ".lib", ".debug"})):
+            raise BuildError(f"unexpected native file: {relative}")
         reason = _forbidden_name(relative)
         if reason:
             raise BuildError(f"release package contains forbidden {reason}: {relative}")
         data = path.read_bytes()
         if any(leak and leak in data for leak in specific_leaks):
             raise BuildError(f"machine-specific path leaked into {relative}")
+        if relative == DLL_NAME and (not data.startswith(b"MZ") or
+                                     any(p.search(data) for p in LEAK_PATTERNS)):
+            raise BuildError("invalid or leaking native DLL")
         if path.suffix.lower() in {".json", ".txt", ".md", ".cfg"}:
             if b"egograbber" in data.lower():
                 raise BuildError(f"EGOgrabber material leaked into {relative}")
@@ -645,7 +664,7 @@ def inspect_zip(path: Path) -> list[str]:
 
 
 def runtime_hashes(root: Path) -> dict[str, str]:
-    return {EXE_NAME: sha256_file(root / EXE_NAME), PCK_NAME: sha256_file(root / PCK_NAME)}
+    return {name: sha256_file(root / name) for name in RUNTIME}
 
 
 def compare_runtime_with_zip(root: Path, counterpart: Path) -> None:
@@ -681,6 +700,7 @@ def smoke_exported_executable(package: Path, mode: str) -> str:
         if mode == "private" else "local tactical asset index absent; using placeholders"
     )
     if (result.returncode != 0 or "DEMO_SMOKE PASS" not in result.stdout
+            or "NATIVE_SMOKE PASS ego_core/1" not in result.stdout
             or expected_assets not in result.stdout):
         raise BuildError(
             f"exported {mode} executable smoke failed ({result.returncode}); "
@@ -701,8 +721,8 @@ def build(args: argparse.Namespace) -> tuple[Path, list[str], dict[str, str], st
         materialize_tracked_head(repo, source_stage, head)
         cache = validate_or_create_engine_cache(repo, head, version, godot, source_stage)
         package.mkdir(parents=True)
-        shutil.copyfile(cache / EXE_NAME, package / EXE_NAME)
-        shutil.copyfile(cache / PCK_NAME, package / PCK_NAME)
+        for name in RUNTIME:
+            shutil.copyfile(cache / name, package / name)
         if args.mode == "private":
             if args.asset_root is None:
                 raise BuildError("private mode requires --asset-root")
@@ -774,7 +794,7 @@ def main(argv: list[str] | None = None) -> int:
     print("ZIP inventory:")
     for item in inventory:
         print(f"  {item}")
-    print(f"Runtime identity: exe={hashes[EXE_NAME]} pck={hashes[PCK_NAME]}")
+    print(f"Runtime identity: exe={hashes[EXE_NAME]} pck={hashes[PCK_NAME]} dll={hashes[DLL_NAME]}")
     print("Executable smoke: " + ("PASS" if "DEMO_SMOKE PASS" in smoke else smoke))
     return 0
 

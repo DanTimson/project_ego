@@ -87,7 +87,11 @@ reviewer's interactive visual/input acceptance, not an original-game observation
 
 The tracked preset is `Windows Desktop
 x86-64` in `export_presets.cfg`; it exports `Project EGO.exe` plus the external
-`Project EGO.pck`.
+`Project EGO.pck`. CX-039 additionally requires exactly one `ego_gdext.dll`
+at ZIP root. Pair manifest v2 records its SHA-256 and equality. Both stages
+build from tracked sources before cache validation. Install the pinned Rust
+and MinGW toolchains described in the [foundation report](CX039_RUST_FOUNDATION.md).
+The executable smoke must also pass the production grid and RNG vectors.
 
 ## Build commands
 

@@ -1,0 +1,7 @@
+[workspace]
+resolver = "3"
+members = ["ego_core", "ego_gdext"]
+
+[profile.release]
+strip = true
+overflow-checks = true

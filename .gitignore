@@ -28,3 +28,6 @@ var/
 
 # Local harness credentials (never commit)
 /.env
+
+/native/bin/
+/native/rust/target/

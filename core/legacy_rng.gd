@@ -25,97 +25,68 @@ extends RefCounted
 ## does not do that — bound 0 consumes nothing, but bound 1 consumes one value
 ## and returns 0. Short-circuiting bound 1 shifts every later result.
 ##
-## GDScript ints are 64-bit signed, so every step masks back to 32 bits to match
-## the Python oracle bit for bit.
-
-const MASK32: int = 0xFFFFFFFF
-
-var state: int = 1
-var calls: int = 0          ## CRT advances, for trace assertions
-var epoch: String = "unseeded"
+var state: int:
+	get: return snapshot().state
+var calls: int:
+	get: return snapshot().calls
+var epoch: String:
+	get: return snapshot().epoch
 var trace: Array = []
-var _tracing: bool = false
+var _native := EgoLegacy.new()
+var _tracing := false
 
 
 func _init(p_seed: int = 1) -> void:
-	state = p_seed & MASK32
+	seed_with(p_seed)
 
-# --- core generator ---------------------------------------------------------
 
 func seed_with(value: int, p_epoch: String = "") -> void:
-	state = value & MASK32
-	if p_epoch != "":
-		epoch = p_epoch
+	NativeReply.require(_native.seed_with(value, p_epoch))
 
 
-## Advances BEFORE returning, then takes bits 16..30.
 func next_u15() -> int:
-	state = (state * 214013 + 2531011) & MASK32
-	calls += 1
-	return (state >> 16) & 0x7FFF
+	return NativeReply.require(_native.next_u15())
 
 
-## Bounded adapter at `00454C70`.
-##
-## Extends precision by appending decimal digits when the bound exceeds 30000.
-## The loop condition is strictly `> 30000`; the reduced bound only controls how
-## many digits are appended; the final modulo uses the ORIGINAL bound, so the
-## modulo bias is preserved deliberately.
+func _record(before: Dictionary, bound: int, result: int) -> void:
+	var after := snapshot()
+	trace.append({
+		"epoch": after.epoch, "consumer": "below", "bound": bound,
+		"state_before": before.state, "state_after": after.state,
+		"advances": after.calls - before.calls, "value": result,
+	})
+
+
 func below(bound: int) -> int:
-	if bound == 0:
-		return 0                       # consumes nothing
-	var before: int = state
-	var before_calls: int = calls
-	var value: int = next_u15()
-	var reduced: int = bound
-	while reduced > 30000:
-		@warning_ignore("integer_division")
-		reduced = reduced / 10
-		value = (value * 10 + next_u15() % 10) & MASK32
-	var result: int = value % bound
-	if _tracing:
-		trace.append({
-			"epoch": epoch, "consumer": "below", "bound": bound,
-			"state_before": before, "state_after": state,
-			"advances": calls - before_calls, "value": result,
-		})
+	var before := snapshot() if _tracing else {}
+	var result: int = NativeReply.require(_native.below(bound))
+	if _tracing and bound != 0:
+		_record(before, bound, result)
 	return result
 
 
-## Drop-in for `Rng.roll`. `stream` is accepted and ignored.
-## x == 1 consumes a value here, because the original does.
 func roll(x: int, _stream: StringName = &"") -> int:
-	if x <= 0:
-		return 0
-	return below(x)
+	return below(x) if x > 0 else 0
 
-# --- weighted roller --------------------------------------------------------
 
-## Weighted selection at `00454E80`.
-##
-## Removal is BY SELECTED VALUE, not by selected index: duplicate values all
-## drop to weight zero. Returns [selected_value, weights_after].
-##
-## Total weight zero is open question 6b — the original's behaviour is not
-## established, so this pushes an error rather than inventing a silent fallback.
 func weighted(values: Array, weights: Array, remove_selected: bool = false) -> Array:
-	if values.size() != weights.size():
-		push_error("values and weights must be parallel")
+	if values.size() != weights.size() or weights.size() > 65536:
+		push_error("values and weights must be parallel and bounded")
 		return [null, weights]
-	var total: int = 0
+	# Godot's JSON parser represents fixture integers as floats.
 	for w in weights:
-		total += int(w)
-	if total <= 0:
-		push_error("total weight is zero — behaviour unrecovered (OPEN_QUESTIONS 6b)")
+		if not (w is int or (w is float and is_finite(w) and w == int(w))):
+			push_error("invalid weight")
+			return [null, weights]
+	var before := snapshot() if _tracing else {}
+	var reply := _native.weighted(PackedInt64Array(weights))
+	if not reply.ok:
+		push_error("weighted selection refused: %s" % reply.error)
 		return [null, weights]
-	var rolled: int = below(total)
-	var cumulative: int = 0
-	var selected: Variant = null
-	for i in values.size():
-		cumulative += int(weights[i])
-		if cumulative > rolled:
-			selected = values[i]
-			break
+	var choice: Dictionary = reply.value
+	if _tracing:
+		_record(before, choice.total, choice.rolled)
+	var selected: Variant = values[choice.index]
 	var out: Array = weights.duplicate()
 	if remove_selected and selected != null:
 		for i in values.size():
@@ -123,34 +94,22 @@ func weighted(values: Array, weights: Array, remove_selected: bool = false) -> A
 				out[i] = 0
 	return [selected, out]
 
-# --- recovered reseed epochs ------------------------------------------------
-
-## `if map_seed == 0: map_seed = 111` then `crt_srand(map_seed)`.
-## Returns the effective map seed; the zero substitution is observable.
 func seed_map_generation(map_seed: int) -> int:
-	var effective: int = 111 if map_seed == 0 else map_seed
-	seed_with(effective, "map_generation")
-	return effective
+	return _native.map_seed(map_seed)
 
 
-## `crt_srand(map_seed + strategic_turn)`, uint32 arithmetic. A strategic turn
-## does NOT inherit the terminal state of the preceding turn, though call order
-## within the turn is still binding.
 func seed_strategic_turn(map_seed: int, strategic_turn: int) -> void:
-	seed_with((map_seed + strategic_turn) & MASK32,
-		"strategic_turn/%d" % strategic_turn)
+	_native.turn_seed(map_seed, strategic_turn)
 
-# --- diagnostics ------------------------------------------------------------
 
 func enable_trace(on: bool = true) -> void:
 	_tracing = on
 
 
 func snapshot() -> Dictionary:
-	return {"state": state, "calls": calls, "epoch": epoch}
+	return _native.snapshot()
 
 
 func restore(snap: Dictionary) -> void:
-	state = int(snap.get("state", 1)) & MASK32
-	calls = int(snap.get("calls", 0))
-	epoch = String(snap.get("epoch", epoch))
+	NativeReply.require(_native.restore_state(int(snap.get("state", 1)),
+		int(snap.get("calls", 0)), String(snap.get("epoch", epoch))))

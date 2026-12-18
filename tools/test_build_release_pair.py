@@ -10,7 +10,7 @@ if str(REPOSITORY_ROOT) not in sys.path:
     sys.path.insert(0, str(REPOSITORY_ROOT))
 
 from tools import build_release_pair
-from tools.build_demo import BuildError, EXE_NAME, PCK_NAME, sha256_file, write_zip
+from tools.build_demo import BuildError, DLL_NAME, EXE_NAME, PCK_NAME, sha256_file, write_zip
 from tools.build_release_pair import verify_release_pair, write_pair_manifest
 from tools.test_build_demo import make_asset_root, make_package, metadata
 
@@ -119,17 +119,18 @@ def test_pair_manifest_records_hashes_inventories_identity_and_validation(tmp_pa
     written = json.loads(output.read_text(encoding="utf-8"))
     assert written == manifest
     assert manifest["schema"] == "project-ego-release-pair"
-    assert manifest["version"] == 1
+    assert manifest["version"] == 2
     assert manifest["project"] == "Project EGO"
     assert manifest["milestone"] == "0.2"
     assert manifest["source_date_epoch"] == 1767323045
     assert manifest["runtime_identity"] == {
-        "exe_payloads_match": True, "pck_payloads_match": True,
+        "exe_payloads_match": True, "pck_payloads_match": True, "dll_payloads_match": True,
     }
     for mode, artifact in (("public", public), ("private", private)):
         item = manifest["artifacts"][mode]
         assert item["size"] == artifact.stat().st_size
         assert item["sha256"] == sha256_file(artifact)
+        assert item["dll_sha256"] == sha256_file(packages[mode] / DLL_NAME)
         assert item["exe_sha256"] == sha256_file(packages[mode] / EXE_NAME)
         assert item["pck_sha256"] == sha256_file(packages[mode] / PCK_NAME)
         assert item["inventory"] == sorted(item["inventory"])
@@ -142,11 +143,11 @@ def test_pair_manifest_records_hashes_inventories_identity_and_validation(tmp_pa
     }
 
 
-@pytest.mark.parametrize("payload", [EXE_NAME, PCK_NAME])
+@pytest.mark.parametrize("payload", [EXE_NAME, PCK_NAME, DLL_NAME])
 def test_pair_rejects_runtime_identity_mismatch_and_writes_no_manifest(
         tmp_path: Path, payload: str):
     public, _, _, private_package = make_artifacts(tmp_path)
-    (private_package / payload).write_bytes(b"different payload")
+    (private_package / payload).write_bytes(b"MZdifferent payload")
     private = tmp_path / "different-private.zip"
     write_zip(private_package, private, metadata("private")["built_at"])
     output = tmp_path / "pair.json"
