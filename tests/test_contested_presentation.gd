@@ -93,14 +93,19 @@ func check_dialog_navigation() -> void:
 	native.show_campaign_controls()
 	await settle()
 	var dialog := native.campaign_dialog
+	check(Rect2i(Vector2i.ZERO, root.size).encloses(Rect2i(dialog.position, dialog.size)),
+		"campaign controls fit at minimum size")
 	for child in dialog.get_child(0).get_children():
 		if child is Button and child.text.begins_with("Contested"):
 			for pressed in [true, false]:
 				var event := InputEventMouseButton.new()
-				event.position = child.get_global_rect().get_center()
+				event.position = Vector2(dialog.position) + child.get_global_rect().get_center()
 				event.button_index = MOUSE_BUTTON_LEFT
 				event.pressed = pressed
-				dialog.push_input(event, true)
+				root.push_input(event, true)
+				if pressed:
+					check(dialog.gui_get_hovered_control() == child and current_scene == native,
+						"press hits Contested without navigating before release")
 			check(dialog.is_inside_tree(), "campaign dialog survives its click dispatch")
 			break
 	await settle()

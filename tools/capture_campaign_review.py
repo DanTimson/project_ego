@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Capture the frozen presentation and working patch into the private asset root.
 
-Requires a real Godot 4.3 rendering display. Does not stage, commit, export or
+Requires a real Godot 4.8 rendering display. Does not stage, commit, export or
 create a worktree. Baseline sources are a temporary git archive, never a checkout.
 """
 import argparse

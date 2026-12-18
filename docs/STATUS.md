@@ -1,8 +1,9 @@
 # Status — Project EGO
 
 This is the live implementation/compatibility coverage map, not a release claim.
-Baseline: accepted CX-037 investigation on the CX-036 production runtime, including the
-heterogeneous-agent harness pilot (`b409df8`); update the relevant coverage cells when new
+Baseline: accepted CX-038 on Godot `4.8.stable.official.6b1d9928d`, retaining
+CX-036 simulation behavior and the CX-037 isolated architecture experiments;
+update the relevant coverage cells when new
 work is accepted. See [documentation navigation](README.md) for topic ownership
 and [the task queue](CODEX_WORK_QUEUE.md) for review states. Detailed historical
 status prose remains in [the CX-034 snapshot](history/status/CX-034-STATUS.md).
@@ -97,10 +98,16 @@ NH rules profile. CX-036 is DONE after independent review and combined-tree
 gates (portable Python 417/9, Godot 63/1; content Python 424/2, Godot 64/0,
 passes/skips). See [CX-036 closeout](CX036_PROGRESSION.md#independent-review-and-integration-closeout).
 CX-037 is DONE as an isolated architecture evaluation: the owner reproduced
-the Godot 4.3 standing gates and benchmark correctness checks. Both newer
-Godot candidates retain four failing production test scripts; experimental
-Rust extension and CLI results do not authorize a runtime change. See
+the Godot 4.3 standing gates and benchmark correctness checks. At that checkpoint both newer
+Godot candidates had four failing production test scripts; experimental
+Rust extension and CLI results did not authorize a runtime change. See
 [CX-037 closeout](CX037_ARCHITECTURE_EVALUATION.md#independent-review-and-closeout).
+CX-038 is DONE: Godot 4.8 is the accepted production runtime. The four
+regressions were resolved, clean imports stabilized, the public/private
+Windows pair passed actual executable smokes, and the owner reported that
+in-game presentation was satisfactory. Independent portable Godot: 63
+passes / one missing-pack skip. No production Rust or rules migration. See
+[CX-038 closeout](CX038_GODOT_MODERNIZATION.md#independent-review-and-acceptance).
 Milestone 0.2 is a separate historical released
 prototype (`aa0de561f53889d2465fd75c80a3a3f40c986f0d`); acceptance of later native
 milestones is not a new packaged release or a declaration of full compatibility.

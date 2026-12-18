@@ -15,6 +15,7 @@ from typing import Sequence
 
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+GODOT_VERSION = "4.8.stable.official.6b1d9928d"
 COMPILE_TIMEOUT_SECONDS = 120
 TEST_TIMEOUT_SECONDS = 60
 STANDALONE_RE = re.compile(
@@ -181,6 +182,13 @@ def main() -> int:
         print_summary("FAIL", 0, 0, 0)
         return 2
 
+    version = run_process([godot, "--version"], COMPILE_TIMEOUT_SECONDS)
+    if version.returncode or version.timed_out or version.stdout.strip() != GODOT_VERSION:
+        print(f"ERROR: expected Godot {GODOT_VERSION}, got {version.stdout.strip()!r}",
+              file=sys.stderr)
+        print_summary("FAIL", 0, 0, 0)
+        return 2
+
     cache = REPOSITORY_ROOT / ".godot"
     if cache.exists():
         shutil.rmtree(cache)
@@ -197,6 +205,8 @@ def main() -> int:
     print_process_output(compile_result)
     compile_failures = failure_reasons(compile_result)
     compile_output = f"{compile_result.stdout}\n{compile_result.stderr}"
+    if re.search(r"^\s*ERROR:", compile_output, re.MULTILINE):
+        compile_failures.append("editor import error")
     if "scan thread aborted" in compile_output.lower():
         compile_failures.append("editor filesystem scan aborted")
     class_cache = cache / "global_script_class_cache.cfg"
@@ -224,6 +234,18 @@ def main() -> int:
         )
         print_process_output(result)
         reasons = failure_reasons(result)
+        # The portable tier historically counts the optional local asset probe
+        # as a successful script. Never let other SKIPs silently count as passes.
+        for line in (result.stdout + "\n" + result.stderr).splitlines():
+            if not re.match(r"^\s*SKIP\b", line):
+                continue
+            if is_requires_pack_skip(script, line, ""):
+                continue
+            if (script.name == "test_local_tactical_assets.gd"
+                    and line == "SKIP local-real-assets: optional configured index is absent"
+                    and not os.getenv("EGO_ASSET_INDEX")):
+                continue
+            reasons.append("unexpected skip")
         if reasons:
             failed += 1
             print(f"TEST FAIL {relative}: {', '.join(reasons)}", file=sys.stderr)

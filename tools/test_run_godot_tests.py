@@ -85,7 +85,7 @@ class MarkerDetectionTests(unittest.TestCase):
 
 
 class CleanImportTests(unittest.TestCase):
-    def run_case(self, cache_content, output="", expected=0):
+    def run_case(self, cache_content, output="", expected=0, script_output=""):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             cache = root / ".godot"
@@ -98,6 +98,8 @@ class CleanImportTests(unittest.TestCase):
             calls = []
 
             def fake_run(command, timeout):
+                if command == ["godot", "--version"]:
+                    return RUNNER.ProcessResult(0, RUNNER.GODOT_VERSION, "")
                 calls.append(command)
                 if len(calls) == 1:
                     self.assertFalse(cache.exists())
@@ -109,13 +111,26 @@ class CleanImportTests(unittest.TestCase):
                     return RUNNER.ProcessResult(0, "", output)
                 self.assertEqual(timeout, RUNNER.TEST_TIMEOUT_SECONDS)
                 self.assertEqual(command[-2:], ["--script", "tests/test_example.gd"])
-                return RUNNER.ProcessResult(0, "", "")
+                return RUNNER.ProcessResult(0, script_output, "")
 
             with patch.object(RUNNER, "REPOSITORY_ROOT", root), patch.object(
                 RUNNER, "locate_godot", return_value="godot"
             ), patch.object(RUNNER, "run_process", side_effect=fake_run):
                 self.assertEqual(RUNNER.main(), expected)
-            self.assertEqual(len(calls), 2 if expected == 0 else 1)
+            self.assertEqual(len(calls), 2 if expected == 0 or script_output else 1)
+
+    def test_wrong_version_stops_before_import(self):
+        with patch.object(RUNNER, "locate_godot", return_value="godot"), patch.object(
+            RUNNER, "run_process", return_value=RUNNER.ProcessResult(0, "4.3", "")
+        ) as process:
+            self.assertEqual(RUNNER.main(), 2)
+            process.assert_called_once()
+
+    def test_explicit_import_error(self):
+        self.run_case("class cache", "ERROR: import failed", expected=1)
+
+    def test_unexpected_skip(self):
+        self.run_case("class cache", script_output="SKIP unavailable", expected=1)
 
     def test_completed_import(self):
         self.run_case("class cache")

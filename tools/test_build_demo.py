@@ -1,5 +1,8 @@
 from datetime import datetime, timezone
 import json
+import os
+import stat
+import subprocess
 from pathlib import Path
 import sys
 import zipfile
@@ -26,6 +29,7 @@ from tools.build_demo import (
     release_epoch,
     runtime_hashes,
     scan_release_tree,
+    smoke_exported_executable,
     verify_runtime_asset_bundle,
     write_package_documents,
     write_zip,
@@ -349,6 +353,40 @@ def test_fixed_epoch_zip_packaging_is_byte_identical(tmp_path: Path):
     write_zip(first, first_zip, timestamp)
     write_zip(second, second_zip, timestamp)
     assert first_zip.read_bytes() == second_zip.read_bytes()
+
+
+def test_exported_smoke_grants_owner_execute_before_launch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+):
+    exe = tmp_path / EXE_NAME
+    exe.write_bytes(b"synthetic executable")
+    exe.chmod(0o644)
+
+    def fake_run(command, **kwargs):
+        assert command == [str(exe), "--headless", "--", "--demo-smoke"]
+        assert kwargs["cwd"] == tmp_path
+        if os.name == "posix":
+            assert stat.S_IMODE(exe.stat().st_mode) == 0o744
+        assert exe.read_bytes() == b"synthetic executable"
+        return subprocess.CompletedProcess(
+            command, 0,
+            "DEMO_SMOKE PASS\nlocal tactical asset index absent; using placeholders",
+        )
+
+    monkeypatch.setattr("tools.build_demo.subprocess.run", fake_run)
+    assert "DEMO_SMOKE PASS" in smoke_exported_executable(tmp_path, "public")
+
+
+def test_exported_smoke_still_rejects_missing_marker(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+):
+    (tmp_path / EXE_NAME).write_bytes(b"synthetic executable")
+    monkeypatch.setattr(
+        "tools.build_demo.subprocess.run",
+        lambda command, **kwargs: subprocess.CompletedProcess(command, 0, "no smoke marker"),
+    )
+    with pytest.raises(BuildError, match="executable smoke failed"):
+        smoke_exported_executable(tmp_path, "private")
 
 
 if __name__ == "__main__":

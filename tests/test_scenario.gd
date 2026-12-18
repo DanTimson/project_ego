@@ -705,7 +705,46 @@ func _test_status_canonical_schema_boundary() -> void:
 		_check(error == case["error"], String(case["what"]), error)
 
 
+# Only Scenario final state: all numeric leaves in this fixture schema are
+# integers. JSON may deliver them as doubles; never normalize runtime values.
+func _same_final(expected: Variant, actual: Variant) -> bool:
+	if expected is float:
+		return (actual is int and is_finite(expected) and absf(expected) < 9007199254740992.0
+			and floorf(expected) == expected and int(expected) == actual)
+	if typeof(expected) != typeof(actual):
+		return false
+	if expected is Dictionary or expected is Array:
+		if expected.size() != actual.size():
+			return false
+		var keys: Array = expected.keys() if expected is Dictionary else range(expected.size())
+		for key in keys:
+			if (actual is Dictionary and not actual.has(key)) \
+					or not _same_final(expected[key], actual[key]):
+				return false
+		return true
+	return expected == actual
+
+
+func _test_final_comparison() -> void:
+	var state := {"life": 1, "damage_received": [0, 2], "optional": null}
+	_check(_same_final(state, state.duplicate(true)), "integer final state")
+	_check(_same_final({"optional": null, "damage_received": [0.0, 2.0], "life": 1.0}, state),
+		"exact JSON integers, unordered keys")
+	for bad in [1.5, 2, "1", true, null, INF, NAN]:
+		_check(not _same_final(bad, 1), "reject unequal integer leaf: %s" % [bad])
+	_check(not _same_final(1.0, 1.0), "runtime integer type required")
+	_check(not _same_final(9007199254740992.0, 9007199254740992), "unsafe JSON integer")
+	_check(not _same_final(INF, INF), "non-finite pair")
+	_check(not _same_final({"x": null}, {}) and not _same_final({}, {"x": null}),
+		"missing and extra fields differ even when null")
+	_check(not _same_final([0, 2], [2, 0]) and not _same_final([0], [0, 2]),
+		"array order and length matter")
+	_check(not _same_final({"statuses": [{"id": "A"}]}, {"statuses": [{"id": "a"}]}),
+		"nested strings are exact")
+
+
 func _init() -> void:
+	_test_final_comparison()
 	var f := FileAccess.open(FIXTURE, FileAccess.READ)
 	if f == null:
 		push_error("fixture not found: %s" % FIXTURE)
@@ -816,21 +855,13 @@ func _init() -> void:
 
 		var want_final: Dictionary = case["final"]
 		var got_final: Dictionary = result["final"]
+		_check(want_final.size() == got_final.size(), "final unit count")
 		for unit_name in want_final:
-			var wf: Dictionary = want_final[unit_name]
-			var gf: Variant = got_final.get(unit_name)
-			if gf == null:
-				_check(false, "%s missing from final state" % unit_name)
-				continue
-			var ok := true
-			var diff := ""
-			for key in wf:
-				var a: Variant = wf[key]
-				var b: Variant = (gf as Dictionary).get(key)
-				if str(a) != str(b):
-					ok = false
-					diff += " %s=%s/%s" % [key, str(b), str(a)]
-			_check(ok, "%s final state" % unit_name, diff)
+			var expected: Dictionary = want_final[unit_name]
+			var actual: Variant = got_final.get(unit_name)
+			var matches := _same_final(expected, actual)
+			_check(matches, "%s final state" % unit_name,
+				"" if matches else "actual %s / expected %s" % [actual, expected])
 
 	# Determinism inside this implementation, independent of the oracle.
 	print("\n[determinism]")

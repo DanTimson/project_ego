@@ -48,7 +48,7 @@ exact authored values, state order, bounds and review facts.
 Launch current province mode:
 
 ```bash
-godot --path . game/campaign/province_main.tscn
+"$GODOT_BIN" --path . game/campaign/province_main.tscn
 ```
 
 Or use the menu: Strategic Campaign → Campaign → Province exploration & heroes.

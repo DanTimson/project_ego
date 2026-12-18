@@ -48,17 +48,21 @@ for the relevant implementation and test boundaries.
 
 ## Quick start
 
-The repository root is the Godot project root. The current engine baseline is
-Godot 4.3.
+The repository root is the Godot project root. The accepted CX-038 runtime is
+`4.8.stable.official.6b1d9928d`. Set `GODOT_BIN` to that executable, not a
+system default. Godot 4.3 remains the historical CX-037 rollback reference.
 
 Launch the menu or a direct development scene:
 
 ```sh
-godot --path .
+export GODOT_BIN=/absolute/path/to/Godot_v4.8-stable_linux.x86_64
+"$GODOT_BIN" --version
+"$GODOT_BIN" --headless --path . --import
+"$GODOT_BIN" --path .
 # Standalone hot-seat tactical scene:
-godot --path . game/tactical/tactical_main.tscn
+"$GODOT_BIN" --path . game/tactical/tactical_main.tscn
 # Latest province exploration and hero mode:
-godot --path . game/campaign/province_main.tscn
+"$GODOT_BIN" --path . game/campaign/province_main.tscn
 ```
 
 The menu path for the latest mode is Strategic Campaign → Campaign → Province
@@ -87,7 +91,7 @@ python3 oracle/test_repository_hygiene.py
 Individual GDScript tests remain independently runnable, for example:
 
 ```sh
-godot --headless --script tests/test_damage.gd
+"$GODOT_BIN" --headless --script tests/test_damage.gd
 ```
 
 Tests that require locally generated pack data are explicitly marked and skip
@@ -95,7 +99,7 @@ when that data is unavailable:
 
 ```sh
 python3 -m pytest -q -m requires_pack
-godot --headless --script tests/test_scenario_requires_pack.gd
+"$GODOT_BIN" --headless --script tests/test_scenario_requires_pack.gd
 ```
 
 Original content remains untracked and is never copied into portable fixtures.

@@ -143,8 +143,12 @@ func _build_screen() -> void:
 		get_tree().change_scene_to_file.call_deferred("res://game/campaign/province_main.tscn"))
 	_button(actions, "Main Menu", return_to_menu)
 	sound = InteractionAudio.controls(actions)
-	_label(actions, "Moves, resolved battles and paid services use one turn.\n"
-		+ "Owned provinces then pay income. Save explicitly on the map.", 14)
+	# Use the authored line break: before popup the wrap width can be zero.
+	var help := Label.new()
+	help.text = ("Moves, resolved battles and paid services use one turn.\n"
+		+ "Owned provinces then pay income. Save explicitly on the map.")
+	help.add_theme_font_size_override("font_size", 14)
+	actions.add_child(help)
 	campaign_dialog.confirmed.connect(func() -> void: map_button.grab_focus())
 	campaign_dialog.canceled.connect(func() -> void: map_button.grab_focus())
 	show_map()

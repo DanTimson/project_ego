@@ -7,10 +7,10 @@ formula, terrain-rule, canonical-content, or pixel-parity claim.
 
 ## Launch and controls
 
-With Godot 4.3, the ordinary entry point remains:
+With `GODOT_BIN` set to the accepted 4.8 runtime (see repository README), the ordinary entry point remains:
 
 ```bash
-godot --path .
+"$GODOT_BIN" --path .
 ```
 
 The battle supports the same manual play:

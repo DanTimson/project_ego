@@ -665,6 +665,10 @@ def smoke_exported_executable(package: Path, mode: str) -> str:
     package = package.resolve()
     executable = package / EXE_NAME
     try:
+        # Windows templates copied onto a POSIX filesystem may be mode 0644.
+        # WSL interop needs an executable staging file; never alter the cache.
+        if os.name == "posix":
+            executable.chmod(executable.stat().st_mode | 0o100)
         result = subprocess.run(
             [str(executable), "--headless", "--", "--demo-smoke"], cwd=package,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,

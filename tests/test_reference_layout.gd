@@ -30,19 +30,20 @@ func key(code: Key, target: Viewport = null) -> void:
 	await settle()
 
 
-func click(position: Vector2, target: Viewport = null) -> void:
-	if target == null:
-		target = viewport
+func click(position: Vector2, dialog: Window = null) -> void:
+	# The embedding viewport routes pointer input to the window under the cursor.
+	if dialog != null:
+		position += Vector2(dialog.position)
 	var motion := InputEventMouseMotion.new()
 	motion.position = position
-	target.push_input(motion, true)
+	viewport.push_input(motion, true)
 	for down in [true, false]:
 		var event := InputEventMouseButton.new()
 		event.position = position
 		event.button_index = MOUSE_BUTTON_LEFT
 		event.pressed = down
 		event.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
-		target.push_input(event, true)
+		viewport.push_input(event, true)
 	await settle()
 
 
@@ -234,6 +235,8 @@ func run_size(dimensions: Vector2i) -> void:
 	battle.playback.skip()
 	battle.restart_battle()
 	battle.picker_button.grab_focus()
+	check(battle.picker_button.has_focus() and not battle.picker.visible,
+		"Space starts on the command button outside the modal picker")
 	await key(KEY_SPACE)
 	check(
 		battle.session.active_side_id() == 1 and not battle.picker.visible,

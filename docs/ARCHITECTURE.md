@@ -311,7 +311,7 @@ metadata is external to the PCK and is read from `BUILD.json` beside the
 executable, with a development fallback when absent.
 
 The release UI baseline is a 1152×648 logical content area with a 960×540
-minimum. Godot 4.3 high-DPI support remains enabled. `canvas_items` scaling with
+minimum. Godot high-DPI support remains enabled. `canvas_items` scaling with
 `expand` aspect handling scales Controls, fonts, tactical drawing, and optional
 textures together; the project does not apply a second font-only or DPI factor.
 These settings define logical layout coverage, not proof of a particular Windows

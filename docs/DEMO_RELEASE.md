@@ -79,17 +79,13 @@ reviewer's interactive visual/input acceptance, not an original-game observation
 
 - a clean tracked worktree and index at the revision to release;
 - Git and Python 3 for the builder;
-- Godot 4.3 with Windows release export templates.
+- For the accepted CX-038 runtime, set `GODOT_BIN` (or `--godot`) to the official
+  editor reporting `4.8.stable.official.6b1d9928d`. Install matching Windows
+  templates including `windows_release_x86_64.exe` in the editor's
+  `export_templates/4.8.stable/` (normally under `~/.local/share/godot/`
+  on Linux). Do not reuse the 4.3 editor or templates.
 
-The active development setup uses the Steam 4.3 stable editor and its portable
-template directory:
-
-```text
-/mnt/d/SteamLibrary/steamapps/common/Godot Engine/editor_data/export_templates/4.3.stable/
-```
-
-`windows_release_x86_64.exe` must be present. `GODOT_BIN` or `--godot` can select
-another compatible editor/wrapper. The tracked preset is `Windows Desktop
+The tracked preset is `Windows Desktop
 x86-64` in `export_presets.cfg`; it exports `Project EGO.exe` plus the external
 `Project EGO.pck`.
 
@@ -123,7 +119,7 @@ An official pair uses the exact released commit timestamp. An explicitly set
 `SOURCE_DATE_EPOCH` takes precedence. Thus both modes receive the same
 `built_at`, and repeated packaging with the same tracked commit, Godot payload
 and private closure is byte-identical. This is not a promise across arbitrary
-Godot versions: the exact reported Godot 4.3 version is recorded. Single-mode
+Godot versions: the exact reported Godot version is recorded. Single-mode
 ad-hoc builds retain wall-clock timestamps unless `--reproducible` or
 `SOURCE_DATE_EPOCH` is selected.
 
@@ -160,7 +156,7 @@ right panel remains fixed-width with vertical scrolling. Above the default,
 `expand` aspect handling uses the additional logical area and the battlefield
 continues to fit without crossing the panel.
 
-Godot 4.3 high-DPI support is explicitly enabled. The project uses
+Godot high-DPI support is explicitly enabled. The project uses
 `canvas_items` plus `expand` with the default content scale factor of 1.0, so
 fonts, Controls, battlefield presentation, and optional textures share one
 scaling path. Do not add a Windows compatibility override or a separate font DPI
@@ -258,7 +254,7 @@ game. The public workflow is the same, using authored fallback visuals. For a
 developer's direct tactical route, run:
 
 ```bash
-godot --path . game/tactical/tactical_main.tscn
+"$GODOT_BIN" --path . game/tactical/tactical_main.tscn
 ```
 
 The normal project launch opens the milestone menu.

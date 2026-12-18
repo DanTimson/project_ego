@@ -74,9 +74,17 @@ func _run() -> void:
 		"build", "archery_range").reason, "availability text is authoritative")
 	screen.castle_rows.archery_range.inspect.grab_focus()
 	await settle()
-	check(screen.castle_scroll.scroll_vertical > 0, "last card focus scrolls into view")
-	check(screen.castle_scroll.get_global_rect().encloses(
-		screen.castle_rows.archery_range.inspect.get_global_rect()),
+	var window := screen.castle_scroll.get_global_rect()
+	var middle: Button = screen.castle_rows.archery_range.inspect
+	check(middle.has_focus() and window.encloses(middle.get_global_rect()),
+		"archery inspection remains accessible")
+	var last: Button = screen.castle_rows.values().back().inspect
+	check(not window.encloses(last.get_global_rect()), "last card starts clipped")
+	last.grab_focus()
+	await settle()
+	check(last.has_focus() and screen.castle_scroll.scroll_vertical > 0,
+		"last card focus scrolls into view")
+	check(screen.castle_scroll.get_global_rect().encloses(last.get_global_rect()),
 		"last facility remains accessible at 960x540")
 	screen.show_home()
 	await settle()

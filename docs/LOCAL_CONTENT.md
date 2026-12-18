@@ -37,6 +37,16 @@ for child processes, re-runs pytest's requires_pack tier explicitly and rejects
 missing Godot pack success or any Godot skip. Inspect output for host errors.
 A clean gate is not proof of equivalence or permission to integrate.
 
+CX-038 changed the POSIX executable mode handling in `tools/build_demo.py`,
+which is a pinned Genesis generator. A pre-CX-038 Genesis seal is therefore
+not valid against the new code even though generated content is unchanged.
+Use the reproduced sealed Genesis snapshot from CX-038, or preserve the old
+snapshot, seal and installed pack in a separate ignored backup and prepare
+Genesis anew from the pinned external inputs. Verify the new seal; do not
+edit the old manifest to suppress the mismatch. The CX-038 reproduction
+record requires identical artifacts, summary and inputs except the expected
+packager generator hash. NH was unaffected.
+
 Use `--snapshot genesis-1.05.2` or `--snapshot nh-local-001` instead of `all`
 to operate independently. Failure of either makes `all` fail. Each builds in a
 fresh ignored staging tree. Relative paths below are under `.local/content/ID/`:
