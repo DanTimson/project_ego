@@ -26,6 +26,7 @@ review handoffs have been relocated; do not blanket-move the evidence corpus.
 | [LOCAL_CONTENT.md](LOCAL_CONTENT.md) | Private snapshot preparation, discovery, runtime selection and checks |
 | [CX035_CONTENT_INFRASTRUCTURE.md](CX035_CONTENT_INFRASTRUCTURE.md) | CX-035 validation and handoff |
 | [CX036_PROGRESSION.md](CX036_PROGRESSION.md) | Bounded progression, reference inputs and independent review closeout |
+| [CX037_ARCHITECTURE_EVALUATION.md](CX037_ARCHITECTURE_EVALUATION.md) | Rust and modern Godot experimental evaluation; independent review and next steps |
 | [CONTENT_REFERENCE_MODEL.md](CONTENT_REFERENCE_MODEL.md) | Source namespaces, normalization and identity |
 | [PLAYABLE_TACTICAL_SLICE.md](PLAYABLE_TACTICAL_SLICE.md) | Tactical integration, visual boundary and local assets |
 | [CAMPAIGN_PRESENTATION.md](CAMPAIGN_PRESENTATION.md) | Campaign resource mapping workflow and CX-029 record |

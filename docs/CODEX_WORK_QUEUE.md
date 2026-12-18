@@ -59,6 +59,7 @@ locally. Use BLOCKED when a shared invariant or missing dependency stops all wor
 | CX-034 | `SPEC_IMPLEMENTATION` | province economy, settlements and hero-led armies | Daniel Timson | `DONE` | clean WSL Godot gate and manual playthrough |
 | CX-035 | `NON_SEMANTIC_TOOLING` | content infrastructure and execution modernization | Daniel Timson | `DONE` | CX-034, documentation consolidation |
 | CX-036 | `SPEC_IMPLEMENTATION` | evidence-grounded progression and configurable decisions (owner amendment 1) | Daniel Timson | `DONE` | CX-035 and execution maintenance; independent combined-tree gates |
+| CX-037 | `SPEC_IMPLEMENTATION` | Architecture modernization and Rust evaluation | Daniel Timson | `DONE` | CX-036; harness pilot; independent baseline and prototype gates |
 
 Task contracts live in `docs/codex/tasks/`.
 
