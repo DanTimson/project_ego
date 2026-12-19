@@ -28,14 +28,70 @@ const NEIGHBOURS: Array[Vector2i] = [
 ]
 
 const IMPASSABLE := 0   ## bf_object MoveCost 0
+const _BIG := 1 << 30
 
 
 class Tile extends RefCounted:
-	var hex: Vector2i = Vector2i.ZERO
-	var bf_object: int = 1     ## index into bf_object.var
-	var move_cost: int = 1     ## 0 = impassable
-	var stam_cost: int = 0
-	var occupant: Variant = null
+	## Public metadata; writes do not retarget the stable spatial key `_key`.
+	var hex: Vector2i:
+		get:
+			return _hex
+		set(value):
+			_hex = value
+
+	var bf_object: int:
+		get:
+			return _spatial.tile_bf_object(_key)
+		set(value):
+			_spatial.set_tile_bf_object(_key, value)
+
+	var move_cost: int:
+		get:
+			return _spatial.tile_move_cost(_key)
+		set(value):
+			_spatial.set_tile_move_cost(_key, value)
+
+	var stam_cost: int:
+		get:
+			return _spatial.tile_stam_cost(_key)
+		set(value):
+			_spatial.set_tile_stam_cost(_key, value)
+
+	var occupant: Variant:
+		get:
+			var token: int = _spatial.occupant_token(_key)
+			if token == 0:
+				return null
+			return _occupants.get(token)
+		set(value):
+			var old_token: int = _spatial.occupant_token(_key)
+			if value == null:
+				if old_token != 0:
+					_spatial.remove_occupant(_key)
+					_occupants.erase(old_token)
+				return
+			var reply: Dictionary = _spatial.overwrite_occupant(_key)
+			var new_token: int = int(NativeReply.require(reply))
+			if old_token != 0:
+				_occupants.erase(old_token)
+			_occupants[new_token] = value
+
+	var _spatial: EgoSpatial
+	var _occupants: Dictionary
+	var _key: Vector2i
+	var _hex: Vector2i
+
+	func _init(p_spatial: EgoSpatial = null, p_hex: Vector2i = Vector2i.ZERO,
+			p_occupants: Dictionary = {}) -> void:
+		_key = p_hex
+		_hex = p_hex
+		if p_spatial != null:
+			_spatial = p_spatial
+			_occupants = p_occupants
+		else:
+			_spatial = EgoSpatial.new()
+			NativeReply.require(_spatial.setup(1, 1))
+			_occupants = {}
 
 	func passable() -> bool:
 		return move_cost != IMPASSABLE
@@ -44,20 +100,35 @@ class Tile extends RefCounted:
 		return passable() and occupant == null
 
 
-var width: int = 0
-var height: int = 0
-var tiles: Dictionary = {}     ## Vector2i -> Tile
+var width: int:
+	get:
+		return _native.width()
+	set(value):
+		_native.set_width(value)
+
+var height: int:
+	get:
+		return _native.height()
+	set(value):
+		_native.set_height(value)
+
+## Read-only topology mapping; the native Spatial owns the ordered topology.
+var tiles: Dictionary:
+	get:
+		return _tiles
+
+var _native := EgoSpatial.new()
+var _tiles: Dictionary = {}    ## Vector2i -> Tile (immutable topology proxies)
+var _occupants: Dictionary = {}    ## token -> occupant Variant
 
 
 func _init(p_width: int = 1, p_height: int = 1) -> void:
-	width = maxi(1, p_width)
-	height = maxi(1, p_height)
-	for row in height:
-		for col in width:
-			var h := offset_to_axial(col, row)
-			var t := Tile.new()
-			t.hex = h
-			tiles[h] = t
+	var coords: Array = NativeReply.require(
+		_native.setup(maxi(1, p_width), maxi(1, p_height)))
+	for value in coords:
+		var h: Vector2i = value
+		_tiles[h] = Tile.new(_native, h, _occupants)
+	_tiles.make_read_only()
 
 
 # -- coordinates -------------------------------------------------------------
@@ -73,9 +144,7 @@ static func axial_to_offset(h: Vector2i) -> Vector2i:
 
 
 static func distance(a: Vector2i, b: Vector2i) -> int:
-	var dq: int = a.x - b.x
-	var dr: int = a.y - b.y
-	return (absi(dq) + absi(dq + dr) + absi(dr)) / 2
+	return EgoSpatial.distance(a, b)
 
 
 static func neighbour_of(h: Vector2i, i: int) -> Vector2i:
@@ -85,21 +154,16 @@ static func neighbour_of(h: Vector2i, i: int) -> Vector2i:
 # -- queries -----------------------------------------------------------------
 
 func contains(h: Vector2i) -> bool:
-	return tiles.has(h)
+	return _native.contains(h)
 
 
 func tile(h: Vector2i) -> Tile:
-	return tiles.get(h)
+	return _tiles.get(h)
 
 
 ## In-bounds neighbours, in the fixed NEIGHBOURS order.
 func neighbours(h: Vector2i) -> Array[Vector2i]:
-	var out: Array[Vector2i] = []
-	for d in NEIGHBOURS:
-		var n: Vector2i = h + d
-		if tiles.has(n):
-			out.append(n)
-	return out
+	return _native.neighbours(h)
 
 
 ## Backs Круговая атака ("all enemies on adjacent tiles") and the adjacency
@@ -107,7 +171,7 @@ func neighbours(h: Vector2i) -> Array[Vector2i]:
 func adjacent_occupants(h: Vector2i) -> Array:
 	var out: Array = []
 	for n in neighbours(h):
-		var occ: Variant = (tiles[n] as Tile).occupant
+		var occ: Variant = (_tiles[n] as Tile).occupant
 		if occ != null:
 			out.append(occ)
 	return out
@@ -116,28 +180,11 @@ func adjacent_occupants(h: Vector2i) -> Array:
 ## Every in-bounds hex at distance <= radius. Shooting range and aura radius are
 ## the same metric, so both use this.
 func within(centre: Vector2i, radius: int) -> Array[Vector2i]:
-	var out: Array[Vector2i] = []
-	for dq in range(-radius, radius + 1):
-		var lo: int = maxi(-radius, -dq - radius)
-		var hi: int = mini(radius, -dq + radius)
-		for dr in range(lo, hi + 1):
-			var h := Vector2i(centre.x + dq, centre.y + dr)
-			if tiles.has(h):
-				out.append(h)
-	return out
+	return _native.within(centre, radius)
 
 
 func ring(centre: Vector2i, radius: int) -> Array[Vector2i]:
-	if radius <= 0:
-		var single: Array[Vector2i] = []
-		if tiles.has(centre):
-			single.append(centre)
-		return single
-	var out: Array[Vector2i] = []
-	for h in within(centre, radius):
-		if distance(centre, h) == radius:
-			out.append(h)
-	return out
+	return _native.ring(centre, radius)
 
 
 ## Hexes from a to b inclusive. Ties are nudged by a fixed epsilon so the result
@@ -174,8 +221,6 @@ static func _round_axial(q: float, r: float) -> Vector2i:
 
 # -- pathfinding -------------------------------------------------------------
 
-const _BIG := 1 << 30
-
 ## Cheapest path by MoveCost, or an empty array when unreachable.
 ##
 ## Returns the hexes AFTER `start`, so size() is the number of steps recorded in
@@ -186,53 +231,127 @@ const _BIG := 1 << 30
 ## sort accident: equal-cost routes must resolve the same way every run.
 func path(start: Vector2i, goal: Vector2i, ignore_occupants: bool = false,
 		max_cost: int = -1) -> Array[Vector2i]:
-	return NativeReply.require(EgoGrid.path(_projection(), start, goal, ignore_occupants, max_cost))
+	return NativeReply.require(_native.path(start, goal, ignore_occupants, max_cost))
 
 
 ## hex -> cost in first discovery order, including start.
 func reachable(start: Vector2i, budget: int, ignore_occupants: bool = false) -> Dictionary:
-	return NativeReply.require(EgoGrid.reachable(_projection(), start, budget, ignore_occupants))
+	return NativeReply.require(_native.reachable(start, budget, ignore_occupants))
 
 
-## Mutable tile fields and occupancy are read anew at every public query.
+## Tooling/test compatibility snapshot. Active searches use `_native` directly.
 func _projection() -> PackedInt64Array:
-	var data := PackedInt64Array()
-	if tiles.size() > 262144:
-		return PackedInt64Array([-1])  # Incomplete record: explicit native refusal.
-	data.resize(4 * tiles.size())
-	var i := 0
-	for h: Vector2i in tiles:
-		var t: Tile = tiles[h]
-		data[i] = h.x
-		data[i + 1] = h.y
-		data[i + 2] = t.move_cost
-		data[i + 3] = int(t.occupant != null)
-		i += 4
-	return data
+	return _native.projection()
 
 
 # -- occupancy ---------------------------------------------------------------
 
 func place(unit: Variant, h: Vector2i) -> bool:
-	var t: Tile = tiles.get(h)
-	if t == null or not t.is_free():
+	if unit == null:
+		var t: Tile = _tiles.get(h)
+		return t != null and t.is_free()
+	var reply: Dictionary = _native.place(h)
+	if not bool(reply.get("ok", false)):
+		var error := String(reply.get("error", ""))
+		if error == "InvalidRequest" or error == "InvalidTile":
+			return false
+		NativeReply.require(reply)
 		return false
-	t.occupant = unit
+	var token: int = int(reply["value"])
+	_occupants[token] = unit
 	return true
 
 
 func remove_occupant(h: Vector2i) -> void:
-	var t: Tile = tiles.get(h)
+	var t: Tile = _tiles.get(h)
 	if t != null:
 		t.occupant = null
 
 
 func find_unit(unit: Variant) -> Vector2i:
-	for h in tiles:
-		if (tiles[h] as Tile).occupant == unit:
-			return h
-	return Vector2i(_BIG, _BIG)
+	var tokens := PackedInt64Array()
+	if unit == null:
+		tokens.append(0)
+	else:
+		for token in _occupants:
+			if _same_variant(_occupants[token], unit):
+				tokens.append(int(token))
+		if tokens.is_empty():
+			return Vector2i(_BIG, _BIG)
+	var found: Variant = NativeReply.require(_native.first_token_location(tokens))
+	if found == null:
+		return Vector2i(_BIG, _BIG)
+	return found
+
+
+static func _same_variant(a: Variant, b: Variant) -> bool:
+	if a == null or b == null:
+		return a == null and b == null
+	var ta := typeof(a)
+	var tb := typeof(b)
+	if ta == tb:
+		return a == b
+	var numeric_a := ta == TYPE_INT or ta == TYPE_FLOAT
+	var numeric_b := tb == TYPE_INT or tb == TYPE_FLOAT
+	if numeric_a and numeric_b:
+		return a == b
+	var string_a := ta == TYPE_STRING or ta == TYPE_STRING_NAME
+	var string_b := tb == TYPE_STRING or tb == TYPE_STRING_NAME
+	if string_a and string_b:
+		return String(a) == String(b)
+	return false
 
 
 func has_unit(unit: Variant) -> bool:
 	return find_unit(unit) != Vector2i(_BIG, _BIG)
+
+
+## Native occupancy token at a tile; 0 means absent or empty.
+func occupant_token(at: Vector2i) -> int:
+	return _native.occupant_token(at)
+
+
+## Move an occupant atomically; the token and GD registry stay unchanged.
+func relocate_occupant(from: Vector2i, to: Vector2i, expected_token: int) -> bool:
+	var reply: Dictionary = _native.relocate(from, to, expected_token)
+	if bool(reply.get("ok", false)):
+		return true
+	var error := String(reply.get("error", ""))
+	if error == "InvalidTile" or error == "InvalidRequest":
+		return false
+	NativeReply.require(reply)
+	return false
+
+
+## Pure spatial movement plan for command owners (action/rest rules are external).
+func move_plan(start: Vector2i, goal: Vector2i, budget: int) -> Dictionary:
+	var plan: Variant = NativeReply.require(_native.move_plan(start, goal, budget))
+	if plan == null:
+		return {"ok": false}
+	var data: Dictionary = plan
+	return {
+		"ok": true,
+		"start": start,
+		"goal": goal,
+		"path": data["path"],
+		"cost": int(data["cost"]),
+		"stamina_cost": int(data["stamina_cost"]),
+	}
+
+
+## Pure melee approach plan; adjacent targets keep the special early success.
+func approach_plan(start: Vector2i, target: Vector2i, budget: int) -> Dictionary:
+	var plan: Variant = NativeReply.require(_native.approach_plan(start, target, budget))
+	if plan == null:
+		return {"ok": false}
+	var data: Dictionary = plan
+	if bool(data.get("already_adjacent", false)):
+		return {"ok": true, "already_adjacent": true}
+	return {
+		"ok": true,
+		"already_adjacent": false,
+		"destination": data["destination"],
+		"path": data["path"],
+		"cost": int(data["cost"]),
+		"stamina_cost": int(data["stamina_cost"]),
+	}

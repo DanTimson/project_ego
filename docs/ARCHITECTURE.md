@@ -80,9 +80,15 @@ feature expansion by default: a CX-019+ implementation contract must declare its
 Python-oracle scope, and reclassification requires deliberate review rather than
 silent drift. DELIB-0009 makes pure Rust the default migration target. In the
 [accepted CX-039](CX039_RUST_FOUNDATION.md) `ego_core` alone owns weighted
-search and both RNG state machines. `ego_gdext` translates owned values.
-Godot 4.8 and GDScript retain all other runtime boundaries; Python remains an
-independent reference, not a selectable backend.
+search and both RNG state machines. [CX-040](CX040_TACTICAL_STATE.md) extends
+that ownership to persistent spatial state, activation/resources, side/round
+scheduling, command preflight and non-strike movement/rest/pass transactions.
+`ego_gdext` translates values and maintains live bridge identities. GDScript
+retains modifier/status/aura interpretation, life and damage, strikes and
+other action effects, scenario orchestration, AI policy, campaign and
+presentation. Python remains an independent reference, not a selectable
+backend. The closeout records remaining extension-point limitations and
+measured boundary overhead.
 
 ### `core/`
 

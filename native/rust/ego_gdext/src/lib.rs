@@ -5,6 +5,11 @@ use ego_core::{
 };
 use godot::prelude::*;
 
+mod activation;
+mod command;
+mod schedule;
+mod spatial;
+
 struct EgoExtension;
 // SAFETY: gdext manages registration; no custom lifecycle hooks.
 #[gdextension]

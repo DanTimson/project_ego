@@ -1,9 +1,10 @@
 # Status — Project EGO
 
 This is the live implementation/compatibility coverage map, not a release claim.
-Baseline: accepted [CX-039](CX039_RUST_FOUNDATION.md) on Godot
-`4.8.stable.official.6b1d9928d`: required production Rust weighted search and
-both RNG state machines with GDScript facades. Retains the accepted CX-036
+Baseline: accepted [CX-040](CX040_TACTICAL_STATE.md) on Godot
+`4.8.stable.official.6b1d9928d`: native spatial state, activation, scheduling
+and command preflight/movement/rest/pass authority, alongside CX-039 weighted
+search and both RNG state machines. GDScript retains unmigrated rules and presentation. Retains the accepted CX-036
 simulation behavior and CX-037 isolated architecture experiments; update the
 relevant coverage cells when new
 work is accepted. See [documentation navigation](README.md) for topic ownership
@@ -116,6 +117,11 @@ Python 437/2, Godot 65/0), Windows package pair and satisfactory interactive
 owner review. Rust ownership is limited to this migration boundary; no new
 compatibility or release claim. See
 [CX-039 closeout](CX039_RUST_FOUNDATION.md#independent-review-and-acceptance).
+CX-040 is DONE after independent source review, R1–R4 corrections, repeat
+native/standing gates, 12,804 original and 48 corrective exact comparisons,
+matched benchmark signatures, Windows package pair and owner interactive
+review. See [CX-040 closeout](CX040_TACTICAL_STATE.md#independent-review-and-acceptance)
+for performance regressions and retained edge-case limitations.
 Milestone 0.2 is a separate historical released
 prototype (`aa0de561f53889d2465fd75c80a3a3f40c986f0d`); acceptance of later native
 milestones is not a new packaged release or a declaration of full compatibility.

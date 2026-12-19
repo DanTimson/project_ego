@@ -1,7 +1,11 @@
 #![forbid(unsafe_code)]
 
+pub mod activation;
+pub mod command;
 pub mod grid;
 pub mod rng;
+pub mod schedule;
+pub mod spatial;
 
 pub const API: &str = "ego_core/1";
 pub const MAX_TILES: usize = 262144;

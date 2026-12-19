@@ -62,6 +62,7 @@ locally. Use BLOCKED when a shared invariant or missing dependency stops all wor
 | CX-037 | `SPEC_IMPLEMENTATION` | Architecture modernization and Rust evaluation | Daniel Timson | `DONE` | CX-036; harness pilot; independent baseline and prototype gates |
 | CX-038 | `SPEC_IMPLEMENTATION` | Godot modernization and compatibility cutover | Daniel Timson | `DONE` | CX-037; independent 4.8 gates, package pair and owner smoke |
 | CX-039 | `SPEC_IMPLEMENTATION` | Production Rust simulation foundation and first migrations | Daniel Timson | `DONE` | CX-037; CX-038; DELIB-0009; independent gates and owner smoke |
+| CX-040 | `SPEC_IMPLEMENTATION` | Native tactical state, activation and command authority | Daniel Timson | `DONE` | CX-039; DELIB-0009; independent corrective gates and owner review |
 
 Task contracts live in `docs/codex/tasks/`.
 

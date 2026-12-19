@@ -116,6 +116,22 @@ impl Grid {
         })
     }
 
+    pub(crate) fn index_of(&self, hex: Hex) -> Option<usize> {
+        self.index.get(&hex).copied()
+    }
+
+    pub(crate) fn tile_at(&self, index: usize) -> &Tile {
+        &self.tiles[index]
+    }
+
+    pub(crate) fn set_cost(&mut self, index: usize, cost: i64) {
+        self.tiles[index].cost = cost;
+    }
+
+    pub(crate) fn set_occupied(&mut self, index: usize, occupied: bool) {
+        self.tiles[index].occupied = occupied;
+    }
+
     pub fn path(&self, start: Hex, goal: Hex, ignore: bool, limit: i64) -> Result<Vec<Hex>> {
         if start == goal || !self.index.contains_key(&start) || !self.index.contains_key(&goal) {
             return Ok(Vec::new());

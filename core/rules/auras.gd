@@ -107,13 +107,19 @@ static func _side_matches(aura: Aura, source_side: Variant,
 ## answering which side a unit belongs to. Both are passed in so this module needs
 ## no knowledge of BattleState.
 static func collect(unit: Combatant, auras_by_source: Dictionary,
-		field: Battlefield, side_of: Callable) -> Array:
-	var target_hex: Vector2i = field.find_unit(unit) if field != null \
-		else Vector2i(1 << 30, 1 << 30)
+		field: Battlefield, side_of: Callable,
+		proposed_position: Variant = null) -> Array:
+	var has_proposed := typeof(proposed_position) == TYPE_VECTOR2I
+	var sentinel := Vector2i(1 << 30, 1 << 30)
+	var target_hex: Vector2i = proposed_position if has_proposed else (
+		field.find_unit(unit) if field != null else sentinel)
 	var out: Array = []
 	for source in auras_by_source:
-		var source_hex: Vector2i = field.find_unit(source) if field != null \
-			else Vector2i(1 << 30, 1 << 30)
+		var source_hex: Vector2i
+		if has_proposed and source == unit:
+			source_hex = proposed_position
+		else:
+			source_hex = field.find_unit(source) if field != null else sentinel
 		for aura in auras_by_source[source]:
 			if aura.source == null:
 				aura.source = source
@@ -150,15 +156,19 @@ static func _resolve_stacking(list: Array) -> Array:
 
 
 static func active_for(unit: Combatant, auras_by_source: Dictionary,
-		field: Battlefield, side_of: Callable) -> Array:
-	return _resolve_stacking(collect(unit, auras_by_source, field, side_of))
+		field: Battlefield, side_of: Callable,
+		proposed_position: Variant = null) -> Array:
+	return _resolve_stacking(collect(unit, auras_by_source, field, side_of,
+		proposed_position))
 
 
 ## Modifiers to hand the Pipeline. Recomputed on every call by design.
 static func modifiers_for(unit: Combatant, auras_by_source: Dictionary,
-		field: Battlefield, side_of: Callable) -> Array:
+		field: Battlefield, side_of: Callable,
+		proposed_position: Variant = null) -> Array:
 	var out: Array = []
-	for aura in active_for(unit, auras_by_source, field, side_of):
+	for aura in active_for(unit, auras_by_source, field, side_of,
+			proposed_position):
 		out.append_array(aura.modifiers)
 	return out
 

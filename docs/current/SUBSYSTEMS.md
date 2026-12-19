@@ -1,11 +1,14 @@
 # Current subsystem guide
 
-[accepted CX-039](../CX039_RUST_FOUNDATION.md): build `native/rust` before import.
-Battlefield geometry and occupancy, commands, AI, campaign and presentation stay
-in Godot. `ego_core` owns weighted paths, ordered reachability and both distinct
-RNGs behind typed `ego_gdext` adapters. Existing Python oracle coverage is retained.
+[Accepted CX-040](../CX040_TACTICAL_STATE.md): build `native/rust` before import.
+`ego_core` owns persistent spatial state and geometry, weighted paths and ordered
+reachability, both RNGs, activation/resources, side/round scheduling, command
+preflight and movement/rest/pass transactions through `ego_gdext` adapters.
+GDScript retains modifier/status/aura interpretation, damage and action effects,
+scenario orchestration, AI policy, campaign and presentation. Existing Python
+oracle coverage is retained.
 
-Navigation for the accepted CX-036 baseline, not a new rules specification.
+Navigation for the accepted baseline, not a new rules specification.
 Run from the canonical checkout (or the task's isolated worktree), not from a
 retired CX checkout named in a historical handoff. Current coverage belongs in
 [STATUS](../STATUS.md); detailed invariants belong in [ARCHITECTURE](../ARCHITECTURE.md)

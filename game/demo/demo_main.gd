@@ -155,6 +155,10 @@ func _run_export_smoke() -> void:
 		push_error("native simulation vector failed")
 		get_tree().quit(1)
 		return
+	if not _run_cx040_native_vector():
+		push_error("CX-040 native simulation vector failed")
+		get_tree().quit(1)
+		return
 	print("NATIVE_SMOKE PASS ego_core/1")
 
 	var packed := load(TACTICAL_SCENE) as PackedScene
@@ -173,6 +177,43 @@ func _run_export_smoke() -> void:
 		return
 	push_error("DEMO_SMOKE tactical scene failed to initialize")
 	get_tree().quit(1)
+
+
+func _run_cx040_native_vector() -> bool:
+	var field := Battlefield.new(3, 1)
+	var unit := Combatant.new()
+	var start := Vector2i.ZERO
+	var goal := Vector2i(2, 0)
+	if not field.place(unit, start):
+		return false
+	var plan := field.move_plan(start, goal, 2)
+	if not bool(plan.get("ok", false)) or int(plan.get("cost", -1)) != 2:
+		return false
+	var token := field.occupant_token(start)
+	if not field.relocate_occupant(start, goal, token) or field.find_unit(unit) != goal:
+		return false
+	unit.speed = 3
+	unit.stamina = 6
+	unit.stamina_base = 10
+	if int(ActionPoints.effective_speed(unit, 0)[0]) != 3:
+		return false
+	ActionPoints.begin_round(unit)
+	ActionPoints.spend_move(unit, 2, 1)
+	if (unit.movement_remaining != 1 or unit.stamina != 5
+			or unit.steps_this_round != 2):
+		return false
+	var state := RoundLoop.BattleState.new()
+	var azure := RoundLoop.Side.new()
+	azure.id = 7
+	azure.leader_initiative = 5
+	azure.is_attacker = true
+	var crimson := RoundLoop.Side.new()
+	crimson.id = 3
+	crimson.leader_initiative = 5
+	crimson.units.append(unit)
+	state.sides = [azure, crimson]
+	RoundLoop.begin_battle(state)
+	return state.round_number == 1 and state.active_side == 7
 
 
 func _present_menu() -> void:

@@ -59,6 +59,11 @@ var damage_received: Array[int] = [0, 0, 0, 0]
 ## for deterministic traces and a future corpse layer.
 var last_position: Variant = null
 
+## Authoritative native activation/resource state. All field reads and writes
+## forward here. once_per_round is the single live native dictionary store:
+## direct mutation and assignment stay live, and scalar reads copy nothing.
+var _native := EgoActivation.new()
+
 func definition_snapshot() -> Dictionary:
 	var snapshot: Dictionary = {}
 	for field_name in DEFINITION_FIELDS:
@@ -98,7 +103,11 @@ var resist: int = 0
 var life_base: int = 1
 var life: int = 1
 var stamina_base: int = 10
-var stamina: int = 10
+var stamina: int:
+	get:
+		return _native.get_stamina()
+	set(value):
+		_native.set_stamina(value)
 var morale_base: int = 10
 var morale: int = 10
 var speed: int = 1
@@ -121,7 +130,11 @@ var flags: Dictionary = {}
 var subtypes: Dictionary = {}
 
 ## Ammunition. Spent by ranged attacks and by several activated abilities.
-var ammo: int = 0
+var ammo: int:
+	get:
+		return _native.get_ammo()
+	set(value):
+		_native.set_ammo(value)
 
 # ---------------------------------------------------------------- per-round state
 #
@@ -133,21 +146,41 @@ var ammo: int = 0
 ## Cumulative path length this round — NOT displacement. A unit pacing back and
 ## forth accrues every step. Retained as trace-visible movement history; Genesis
 ## charge and R8 attack stamina cost do not consume it.
-var steps_this_round: int = 0
+var steps_this_round: int:
+	get:
+		return _native.get_steps_this_round()
+	set(value):
+		_native.set_steps_this_round(value)
 
 ## Set when an action consuming the activation has been used this round.
 ## Movement is tracked separately: a unit may move, yield, and be reselected.
-var action_spent: bool = false
+var action_spent: bool:
+	get:
+		return _native.get_action_spent()
+	set(value):
+		_native.set_action_spent(value)
 
 ## Tiles still spendable this round. Reset at ROUND_START from effective speed,
 ## which already includes the stamina penalty.
-var movement_remaining: int = 0
+var movement_remaining: int:
+	get:
+		return _native.get_movement_remaining()
+	set(value):
+		_native.set_movement_remaining(value)
 
 ## Set on reaching 0 stamina; consumes the whole of the next round.
-var forced_rest: bool = false
+var forced_rest: bool:
+	get:
+		return _native.get_forced_rest()
+	set(value):
+		_native.set_forced_rest(value)
 
 ## Rested this round, so it forgoes counterattacks.
-var resting: bool = false
+var resting: bool:
+	get:
+		return _native.get_resting()
+	set(value):
+		_native.set_resting(value)
 
 ## Восстановление сил, added to the base +2 on rest.
 var stamina_recovery: int = 0
@@ -157,7 +190,14 @@ var alive: bool = true
 ## Sources that have fired their «только один раз за ход» effect this round.
 ## Cleared by ActionPoints.begin_round and by NOTHING else — an extra turn must
 ## not refill it, or Кровавое безумие would chain without bound.
-var once_per_round: Dictionary = {}
+## Backed by the single live native dictionary; direct writes, aliases and
+## whole-dictionary assignment keep their original semantics. Use
+## duplicate(true) for a detached copy.
+var once_per_round: Dictionary:
+	get:
+		return _native.limiter_view()
+	set(value):
+		_native.replace_limiter_view(value)
 
 ## Innate/content modifiers. Timed effects contribute additional modifiers
 ## through `statuses`; both sources are combined by Damage.effective_modifiers.

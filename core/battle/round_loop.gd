@@ -17,7 +17,12 @@ class Side extends RefCounted:
 	## The side has declared itself finished for this round. A voluntary pass is
 	## still needed when eligible units remain but the player chooses not to use
 	## their remaining movement/action capacity.
-	var passed: bool = false
+	var passed: bool:
+		get:
+			return _native.get_passed()
+		set(value):
+			_native.set_passed(value)
+	var _native := EgoSidePass.new()
 
 	func living() -> Array[Combatant]:
 		var out: Array[Combatant] = []
@@ -29,9 +34,18 @@ class Side extends RefCounted:
 
 class BattleState extends RefCounted:
 	var sides: Array = []
-	var round_number: int = 0
-	var active_side: int = 0
 	var log: Array[String] = []
+	var round_number: int:
+		get:
+			return int(_native.get_round_number())
+		set(value):
+			_native.set_round_number(value)
+	var active_side: int:
+		get:
+			return int(_native.get_active_side())
+		set(value):
+			_native.set_active_side(value)
+	var _native := EgoSchedule.new()
 
 	func side(sid: int) -> RoundLoop.Side:
 		for s in sides:
@@ -50,27 +64,80 @@ class BattleState extends RefCounted:
 ## инициатива равна, первым ходит атакующий.» Army-level, one comparison at
 ## battle start — not a per-unit stat.
 static func first_side(sides: Array) -> int:
-	var a: RoundLoop.Side = sides[0]
-	var b: RoundLoop.Side = sides[1]
-	if a.leader_initiative != b.leader_initiative:
-		return a.id if a.leader_initiative > b.leader_initiative else b.id
-	return a.id if a.is_attacker else b.id
+	var meta := PackedInt64Array()
+	for item in sides:
+		var side: RoundLoop.Side = item
+		meta.append(side.id)
+		meta.append(side.leader_initiative)
+		meta.append(1 if side.is_attacker else 0)
+	return int(NativeReply.require(EgoSchedule.first_side(meta)))
+
+
+static func _pack_state_base(state: BattleState) -> Dictionary:
+	var meta := PackedInt64Array()
+	var cells: Array[EgoSidePass] = []
+	var activations: Array[EgoActivation] = []
+	var flags := PackedInt64Array()
+	for item in state.sides:
+		var side: RoundLoop.Side = item
+		meta.append(side.id)
+		meta.append(side.leader_initiative)
+		meta.append(1 if side.is_attacker else 0)
+		meta.append(side.units.size())
+		cells.append(side._native)
+		for entry in side.units:
+			var unit: Combatant = entry
+			activations.append(unit._native)
+			flags.append(1 if unit.alive else 0)
+			flags.append(1 if unit.alive and unit.life > 0 else 0)
+	return {"meta": meta, "cells": cells, "activations": activations, "flags": flags}
+
+
+static func _pack_round_inputs(state: BattleState, combat: CombatContext,
+		with_refresh: bool) -> PackedInt64Array:
+	var inputs := PackedInt64Array()
+	for item in state.sides:
+		var side: RoundLoop.Side = item
+		for entry in side.units:
+			var unit: Combatant = entry
+			if with_refresh and unit.alive:
+				var contribution: int = combat.speed_contribution(unit) if combat != null else 0
+				inputs.append_array(ActionPoints.round_inputs(unit, contribution))
+			else:
+				for _i in 5:
+					inputs.append(0)
+	return inputs
+
+
+static func _pack_state(state: BattleState, combat: CombatContext,
+		with_refresh: bool = true) -> Dictionary:
+	var packed := _pack_state_base(state)
+	packed["inputs"] = _pack_round_inputs(state, combat, with_refresh)
+	return packed
+
+
+static func _pack_units(roster: Array) -> Dictionary:
+	var activations: Array[EgoActivation] = []
+	var flags := PackedInt64Array()
+	for entry in roster:
+		var unit: Combatant = entry
+		activations.append(unit._native)
+		flags.append(1 if unit.alive else 0)
+		flags.append(1 if unit.alive and unit.life > 0 else 0)
+	return {"activations": activations, "flags": flags}
 
 
 static func begin_battle(state: BattleState, combat: CombatContext = null) -> void:
-	state.round_number = 0
-	state.active_side = first_side(state.sides)
-	begin_new_round(state, combat)
+	var packed := _pack_state(state, combat)
+	NativeReply.require(state._native.begin_battle(packed["meta"], packed["cells"],
+		packed["activations"], packed["flags"], packed["inputs"]))
+	state.log.append("round %d begins, side %d first" % [state.round_number, state.active_side])
 
 
 static func begin_new_round(state: BattleState, combat: CombatContext = null) -> void:
-	state.round_number += 1
-	for s in state.sides:
-		s.passed = false
-		for u in s.units:
-			if u.alive:
-				ActionPoints.begin_round(u, combat.speed_contribution(u) if combat != null else 0)
-	state.active_side = first_side(state.sides)
+	var packed := _pack_state(state, combat)
+	NativeReply.require(state._native.begin_new_round(packed["meta"], packed["cells"],
+		packed["activations"], packed["flags"], packed["inputs"]))
 	state.log.append("round %d begins, side %d first" % [state.round_number, state.active_side])
 
 
@@ -79,14 +146,20 @@ static func begin_new_round(state: BattleState, combat: CombatContext = null) ->
 ## re-entry is the whole point of the model.
 static func activatable(state: BattleState, side_id: int) -> Array[Combatant]:
 	var out: Array[Combatant] = []
-	for u in state.side(side_id).living():
-		if ActionPoints.has_resources(u):
-			out.append(u)
+	var side: RoundLoop.Side = state.side(side_id)
+	var packed := _pack_units(side.units)
+	var indices: PackedInt64Array = NativeReply.require(state._native.activatable(
+		packed["activations"], packed["flags"]))
+	for index in indices:
+		out.append(side.units[int(index)])
 	return out
 
 
 static func phase_done(state: BattleState, side_id: int) -> bool:
-	return activatable(state, side_id).is_empty()
+	var side: RoundLoop.Side = state.side(side_id)
+	var packed := _pack_units(side.units)
+	return bool(NativeReply.require(state._native.phase_done(
+		packed["activations"], packed["flags"])))
 
 
 ## The active side declares itself finished. Returns true if a new round started.
@@ -103,27 +176,41 @@ static func phase_done(state: BattleState, side_id: int) -> bool:
 ##
 ## Returns true when a new round started, matching `end_phase`.
 static func auto_end_phase_if_exhausted(state: BattleState, combat: CombatContext = null) -> bool:
-	if battle_over(state):
+	var base := _pack_state_base(state)
+	var plan: Dictionary = NativeReply.require(state._native.auto_end_phase_plan(
+		base["meta"], base["cells"], base["activations"], base["flags"]))
+	if not bool(plan["should_end"]):
 		return false
-	if not phase_done(state, state.active_side):
+	var inputs := _pack_round_inputs(state, combat, bool(plan["new_round"]))
+	var outcome: Dictionary = NativeReply.require(state._native.auto_end_phase_if_exhausted(
+		base["meta"], base["cells"], base["activations"], base["flags"], inputs))
+	if not bool(outcome["ended"]):
 		return false
-	return end_phase(state, combat)
+	if bool(outcome["new_round"]):
+		state.log.append("round %d begins, side %d first" % [state.round_number, state.active_side])
+	else:
+		state.log.append("side %d takes over" % state.active_side)
+	return bool(outcome["new_round"])
 
 
 static func end_phase(state: BattleState, combat: CombatContext = null) -> bool:
-	var current: RoundLoop.Side = state.side(state.active_side)
-	current.passed = true
-	var other: RoundLoop.Side = state.other(state.active_side)
-	if other.passed or phase_done(state, other.id):
-		begin_new_round(state, combat)
-		return true
-	state.active_side = other.id
-	state.log.append("side %d takes over" % state.active_side)
-	return false
+	var base := _pack_state_base(state)
+	var plan: bool = bool(NativeReply.require(state._native.end_phase_plan(
+		base["meta"], base["cells"], base["activations"], base["flags"])))
+	var inputs := _pack_round_inputs(state, combat, plan)
+	var outcome: Dictionary = NativeReply.require(state._native.end_phase(
+		base["meta"], base["cells"], base["activations"], base["flags"], inputs))
+	var new_round := bool(outcome["new_round"])
+	if new_round:
+		state.log.append("round %d begins, side %d first" % [state.round_number, state.active_side])
+	else:
+		state.log.append("side %d takes over" % state.active_side)
+	return new_round
 
 
 static func battle_over(state: BattleState) -> bool:
-	for s in state.sides:
-		if s.living().is_empty():
-			return true
-	return false
+	var counts := PackedInt64Array()
+	for item in state.sides:
+		var side: RoundLoop.Side = item
+		counts.append(side.living().size())
+	return bool(NativeReply.require(state._native.battle_over(counts)))

@@ -52,6 +52,31 @@ const SETTABLE_UNIT_FIELDS := {
 	"alive": true, "once_per_round": true, "steps_this_round": true,
 	"ammo_base": true, "tier": true,
 }
+## Native command preflight/transaction codes (ego_core::command).
+const CMD_CONSTRUCTION_FAILED := 1
+const CMD_HALTED := 2
+const CMD_UNKNOWN_COMMAND := 3
+const CMD_UNKNOWN_UNIT := 4
+const CMD_ACTOR_DOWN := 5
+const CMD_NOT_ACTIVE_SIDE := 6
+const CMD_ALREADY_ACTED := 7
+const CMD_NO_RESOURCES := 8
+const CMD_RESTRICTED_MOVE_COMMAND := 9
+const CMD_RESTRICTED_MELEE := 10
+const CMD_RESTRICTED_RANGED := 11
+const CMD_ACTION_REJECTED := 12
+const CMD_MALFORMED_DESTINATION := 13
+const CMD_MOVE_RESTRICTED := 14
+const CMD_CANNOT_REACH := 15
+const CMD_LACKS_MOVEMENT := 16
+const CMD_UNKNOWN_TARGET := 17
+const CMD_TARGET_DOWN := 18
+const CMD_SAME_SIDE_TARGET := 19
+const CMD_TARGET_UNREACHABLE := 20
+const CMD_OUT_OF_AMMO := 21
+const CMD_NO_RANGED_ATTACK := 22
+const CMD_RANGED_ADJACENT := 23
+const CMD_RANGED_OUT_OF_RANGE := 24
 var spec: Dictionary = {}
 var scenario_name: String = "unnamed"
 var seed_value: int = 0
@@ -605,8 +630,33 @@ func side_of(unit: Combatant) -> RoundLoop.Side:
 
 ## Modifiers from the unit's surroundings — the auras reaching it now.
 func environment(unit: Combatant) -> Array:
+	return _environment_at(unit, null)
+
+
+func _environment_at(unit: Combatant, proposed_position: Variant) -> Array:
 	return Auras.modifiers_for(unit, auras_by_source, field,
-		Callable(self, "side_of"))
+		Callable(self, "side_of"), proposed_position)
+
+
+## Scoped combat context for evaluating a unit as if it stood at `destination`.
+## Preserves the battle's pipeline and external environment injections without
+## mutating the field or the shared CombatContext.
+func _combat_at_position(destination: Vector2i) -> CombatContext:
+	if combat == null or not combat.environment.is_valid():
+		return combat
+	if combat.environment.get_object() != self \
+			or StringName(combat.environment.get_method()) != &"environment":
+		return combat
+	return CombatContext.new(combat.pipeline,
+		Callable(self, "_environment_at").bind(destination),
+		combat.fatal_resolver)
+
+
+func _stamina_suppressed_at(unit: Combatant, destination: Vector2i) -> bool:
+	var resolved := Damage.has_effective_modifier_semantic(
+		unit, ModifierSemantic.Query.STAMINA_MUTATION_SUPPRESSED,
+		_combat_at_position(destination))
+	return ActionPoints._stamina_mutation_suppressed(unit, resolved)
 
 
 func enable_battle_facts() -> bool:
@@ -692,87 +742,221 @@ func _genesis_attack_command_charge(unit: Combatant, attacker_xy: Vector2i,
 ## use it for advisory highlights but may not treat a prior query as authority.
 func query_command(command: Dictionary) -> Dictionary:
 	var op := String(command.get("op", ""))
-	if construction_error != "":
-		return _command_query(false, _command_name(op),
-			"scenario construction failed: %s" % construction_error)
-	if runtime_error != "":
-		return _command_query(false, _command_name(op),
-			"battle halted after fatal resolution failure: %s" % runtime_error)
 	var command_name := _command_name(op)
-	if op == "end_phase":
-		return _command_query(true, command_name)
-	if op not in ["move", "attack", "shoot", "rest", "action"]:
-		return _command_query(false, command_name,
-			"unknown command '%s'" % op)
 	var unit: Combatant = units.get(String(command.get("unit", "")))
-	if unit == null:
+	var side: RoundLoop.Side = null
+	if state != null and unit != null:
+		side = side_of(unit)
+	var context := {
+		"unit": unit, "target": null, "restriction": "",
+		"action_reason": "", "col": 0, "row": 0,
+	}
+	var early: Dictionary = NativeReply.require(EgoCommand.preflight_early(
+		unit._native if unit != null else null, {
+			"op": op,
+			"construction_failed": construction_error != "",
+			"halted": runtime_error != "",
+			"actor_present": unit != null,
+			"actor_alive": unit != null and unit.alive,
+			"actor_active_side": unit != null and side != null \
+				and state != null and side.id == state.active_side,
+		}))
+	if bool(early["complete"]):
+		if bool(early["accepted"]):
+			return _command_query(true, command_name)
 		return _command_query(false, command_name,
-			"unknown unit '%s'" % command.get("unit", ""))
-	if not unit.alive:
-		return _command_query(false, command_name,
-			"%s is down and cannot act" % unit.label())
-	var side := side_of(unit)
-	if side == null or side.id != state.active_side:
-		return _command_query(false, command_name,
-			"%s is not in the active side's phase" % unit.label())
-	if unit.action_spent:
-		return _command_query(false, command_name,
-			"%s has already acted" % unit.label())
-	if not ActionPoints.has_resources(unit):
-		return _command_query(false, command_name,
-			"%s has no resources left this activation" % unit.label())
-	var capability := _command_capability(op)
-	if capability >= 0:
-		var restriction := Statuses.restriction_reason(unit, capability)
-		if restriction != "":
-			return _command_query(false, command_name,
-				"%s cannot perform %s: %s" % [unit.label(), command_name, restriction])
-	if op == "action":
-		return _query_action_command(unit, command, command_name)
-	if op == "move":
-		var destination_v: Variant = command.get("to")
-		if typeof(destination_v) != TYPE_ARRAY or destination_v.size() != 2:
-			return _command_query(false, command_name,
-				"movement destination is malformed")
-		var plan := movement_plan(unit, int(destination_v[0]), int(destination_v[1]))
-		return _command_query(bool(plan["ok"]), command_name,
-			String(plan.get("reason", "")))
-	if op == "rest":
-		return _command_query(not unit.action_spent, command_name,
-			"%s has already acted" % unit.label() if unit.action_spent else "")
+			_command_refusal_text(int(early["reason"]), early, context, command))
 	var target: Combatant = units.get(String(command.get("target", "")))
-	if target == null:
+	context["target"] = target
+	# Restriction providers are evaluated only after native early checks pass.
+	var restriction := ""
+	var move_restricted := false
+	var melee_restricted := false
+	var ranged_restricted := false
+	if unit != null:
+		match op:
+			"move":
+				restriction = Statuses.restriction_reason(
+					unit, Status.Capability.MOVEMENT)
+				move_restricted = restriction != ""
+			"attack":
+				restriction = Statuses.restriction_reason(
+					unit, Status.Capability.MELEE)
+				melee_restricted = restriction != ""
+			"shoot":
+				restriction = Statuses.restriction_reason(
+					unit, Status.Capability.RANGED)
+				ranged_restricted = restriction != ""
+	context["restriction"] = restriction
+	var restriction_decision: Dictionary = NativeReply.require(
+		EgoCommand.preflight_restriction({
+			"op": op,
+			"move_restricted": move_restricted,
+			"melee_restricted": melee_restricted,
+			"ranged_restricted": ranged_restricted,
+		}))
+	if not bool(restriction_decision["accepted"]):
 		return _command_query(false, command_name,
-			"unknown target '%s'" % command.get("target", ""))
-	if not target.alive:
-		return _command_query(false, command_name,
-			"%s is down and cannot be targeted" % target.label())
-	if side_of(target) == side:
-		return _command_query(false, command_name,
-			"%s is on the same side as %s" % [target.label(), unit.label()])
-	if op == "attack":
-		var approach := _approach_plan(unit, target)
-		return _command_query(bool(approach["ok"]), command_name,
-			"%s cannot reach %s" % [unit.label(), target.label()]
-			if not bool(approach["ok"]) else "")
-	if unit.ammo <= 0:
-		return _command_query(false, command_name,
-			"%s is out of ammunition" % unit.label())
-	if unit.shooting_range <= 0:
-		return _command_query(false, command_name,
-			"%s cannot make ranged attacks" % unit.label())
-	var range_refusal := _ranged_distance_refusal(unit, target)
-	return _command_query(range_refusal.is_empty(), command_name, range_refusal)
+			_command_refusal_text(int(restriction_decision["reason"]),
+				restriction_decision, context, command))
+	# Later inputs are interpreted only after the earlier native stages pass.
+	var sentinel := Vector2i(1 << 30, 1 << 30)
+	var actor_pos := sentinel
+	var target_pos := sentinel
+	if field != null:
+		if unit != null and op in ["move", "attack", "shoot"]:
+			actor_pos = field.find_unit(unit)
+		if target != null and op in ["attack", "shoot"]:
+			target_pos = field.find_unit(target)
+	var action_reason := ""
+	var action_ok := false
+	if op == "action" and unit != null:
+		var prepared := _resolve_action_command(unit,
+			String(command.get("action", "")), target)
+		action_reason = String(prepared["reason"])
+		action_ok = action_reason == ""
+		context["action_reason"] = action_reason
+	var destination_valid := false
+	var destination := Vector2i.ZERO
+	var col := 0
+	var row := 0
+	if op == "move":
+		var parsed := _parse_destination(command.get("to"))
+		destination_valid = bool(parsed["valid"])
+		col = int(parsed["col"])
+		row = int(parsed["row"])
+		destination = parsed["destination"]
+		context["col"] = col
+		context["row"] = row
+	var shooting_range := unit.shooting_range if unit != null else 0
+	var request := {
+		"op": op,
+		"construction_failed": construction_error != "",
+		"halted": runtime_error != "",
+		"actor_present": unit != null,
+		"actor_alive": unit != null and unit.alive,
+		"actor_active_side": unit != null and side != null \
+			and state != null and side.id == state.active_side,
+		"target_present": target != null,
+		"target_alive": target != null and target.alive,
+		"target_same_side": unit != null and target != null \
+			and state != null and side_of(target) == side,
+		"move_restricted": move_restricted,
+		"melee_restricted": melee_restricted,
+		"ranged_restricted": ranged_restricted,
+		"action_ok": action_ok,
+		"destination_valid": destination_valid,
+		"destination": destination,
+		"actor_pos": actor_pos,
+		"target_pos": target_pos,
+		"shooting_range": shooting_range,
+	}
+	var decision: Dictionary = NativeReply.require(EgoCommand.preflight(
+		field._native if field != null else null,
+		unit._native if unit != null else null, request))
+	if bool(decision["accepted"]):
+		return _command_query(true, command_name)
+	return _command_query(false, command_name,
+		_command_refusal_text(int(decision["reason"]), decision, context, command))
+
+
+func _parse_destination(value: Variant) -> Dictionary:
+	var invalid := {"valid": false, "col": 0, "row": 0,
+		"destination": Vector2i.ZERO}
+	if typeof(value) != TYPE_ARRAY or (value as Array).size() != 2:
+		return invalid
+	var values: Array = value
+	if not _coordinate_value(values[0]) or not _coordinate_value(values[1]):
+		return invalid
+	var col := int(values[0])
+	var row := int(values[1])
+	return {"valid": true, "col": col, "row": row,
+		"destination": Battlefield.offset_to_axial(col, row)}
+
+
+func _coordinate_value(value: Variant) -> bool:
+	return typeof(value) in [
+		TYPE_INT, TYPE_FLOAT, TYPE_BOOL, TYPE_STRING, TYPE_STRING_NAME]
+
+
+func _command_refusal_text(code: int, decision: Dictionary,
+		context: Dictionary, command: Dictionary) -> String:
+	var unit: Combatant = context["unit"]
+	var target: Combatant = context["target"]
+	var command_name := _command_name(String(command.get("op", "")))
+	match code:
+		CMD_CONSTRUCTION_FAILED:
+			return "scenario construction failed: %s" % construction_error
+		CMD_HALTED:
+			return "battle halted after fatal resolution failure: %s" % runtime_error
+		CMD_UNKNOWN_COMMAND:
+			return "unknown command '%s'" % String(command.get("op", ""))
+		CMD_UNKNOWN_UNIT:
+			return "unknown unit '%s'" % command.get("unit", "")
+		CMD_ACTOR_DOWN:
+			return "%s is down and cannot act" % unit.label()
+		CMD_NOT_ACTIVE_SIDE:
+			return "%s is not in the active side's phase" % unit.label()
+		CMD_ALREADY_ACTED:
+			return "%s has already acted" % unit.label()
+		CMD_NO_RESOURCES:
+			return "%s has no resources left this activation" % unit.label()
+		CMD_RESTRICTED_MOVE_COMMAND:
+			return "%s cannot perform %s: %s" % [
+				unit.label(), command_name, context["restriction"]]
+		CMD_RESTRICTED_MELEE:
+			return "%s cannot perform %s: %s" % [
+				unit.label(), command_name, context["restriction"]]
+		CMD_RESTRICTED_RANGED:
+			return "%s cannot perform %s: %s" % [
+				unit.label(), command_name, context["restriction"]]
+		CMD_ACTION_REJECTED:
+			return String(context["action_reason"])
+		CMD_MALFORMED_DESTINATION:
+			return "movement destination is malformed"
+		CMD_MOVE_RESTRICTED:
+			return "%s cannot move: %s" % [unit.label(), context["restriction"]]
+		CMD_CANNOT_REACH:
+			return "%s cannot reach %d,%d" % [
+				unit.label(), int(context["col"]), int(context["row"])]
+		CMD_LACKS_MOVEMENT:
+			return "%s lacks movement for %d,%d" % [
+				unit.label(), int(context["col"]), int(context["row"])]
+		CMD_UNKNOWN_TARGET:
+			return "unknown target '%s'" % command.get("target", "")
+		CMD_TARGET_DOWN:
+			return "%s is down and cannot be targeted" % target.label()
+		CMD_SAME_SIDE_TARGET:
+			return "%s is on the same side as %s" % [
+				target.label(), unit.label()]
+		CMD_TARGET_UNREACHABLE:
+			return "%s cannot reach %s" % [unit.label(), target.label()]
+		CMD_OUT_OF_AMMO:
+			return "%s is out of ammunition" % unit.label()
+		CMD_NO_RANGED_ATTACK:
+			return "%s cannot make ranged attacks" % unit.label()
+		CMD_RANGED_ADJACENT:
+			return "%s is adjacent to %s; choose a non-adjacent ranged target" % [
+				target.label(), unit.label()]
+		CMD_RANGED_OUT_OF_RANGE:
+			return "%s is out of range of %s (%d > %d)" % [
+				target.label(), unit.label(), int(decision["distance"]),
+				unit.shooting_range]
+	return ""
 
 
 func _ranged_distance_refusal(unit: Combatant, target: Combatant) -> String:
-	var distance := Battlefield.distance(field.find_unit(unit), field.find_unit(target))
-	if distance == 1:
-		return "%s is adjacent to %s; choose a non-adjacent ranged target" % [
-			target.label(), unit.label()]
-	if distance > unit.shooting_range:
-		return "%s is out of range of %s (%d > %d)" % [
-			target.label(), unit.label(), distance, unit.shooting_range]
+	var check: Dictionary = NativeReply.require(EgoCommand.ranged_check(
+		field._native, unit._native, field.find_unit(unit),
+		field.find_unit(target), unit.shooting_range, false, false))
+	match int(check["reason"]):
+		CMD_RANGED_ADJACENT:
+			return "%s is adjacent to %s; choose a non-adjacent ranged target" % [
+				target.label(), unit.label()]
+		CMD_RANGED_OUT_OF_RANGE:
+			return "%s is out of range of %s (%d > %d)" % [
+				target.label(), unit.label(), int(check["distance"]),
+				unit.shooting_range]
 	return ""
 
 
@@ -822,25 +1006,25 @@ func execute_command(command: Dictionary) -> Dictionary:
 
 
 func movement_plan(unit: Combatant, col: int, row: int) -> Dictionary:
-	var move_refusal := ActionPoints.can_move(unit)
-	if move_refusal == ActionPoints.Refusal.RESTRICTED:
-		return {"ok": false, "reason": "%s cannot move: %s" % [
-			unit.label(), Statuses.restriction_reason(unit, Status.Capability.MOVEMENT)]}
 	var start := field.find_unit(unit)
 	var goal := Battlefield.offset_to_axial(col, row)
-	var destination := field.tile(goal)
-	var path: Array[Vector2i] = []
-	if not unit.action_spent and destination != null and destination.is_free():
-		path = field.path(start, goal, false, unit.movement_remaining)
-	if path.is_empty():
+	var restriction := Statuses.restriction_reason(
+		unit, Status.Capability.MOVEMENT)
+	var result: Dictionary = NativeReply.require(EgoCommand.move_plan(
+		field._native, unit._native, start, goal, restriction != ""))
+	if not bool(result["accepted"]):
+		match int(result["reason"]):
+			CMD_MOVE_RESTRICTED:
+				return {"ok": false, "reason": "%s cannot move: %s" % [
+					unit.label(), restriction]}
+			CMD_LACKS_MOVEMENT:
+				return {"ok": false, "reason": "%s lacks movement for %d,%d" % [
+					unit.label(), col, row]}
 		return {"ok": false, "reason": "%s cannot reach %d,%d" % [
 			unit.label(), col, row]}
-	var cost := _path_cost(path)
-	if cost > unit.movement_remaining:
-		return {"ok": false, "reason": "%s lacks movement for %d,%d" % [
-			unit.label(), col, row]}
 	return {"ok": true, "reason": "", "start": start, "goal": goal,
-		"path": path, "cost": cost, "stamina_cost": _path_stamina(path)}
+		"path": result["path"], "cost": int(result["cost"]),
+		"stamina_cost": int(result["stamina_cost"])}
 
 
 func _resolve_action_command(unit: Combatant, action_id: String,
@@ -967,83 +1151,86 @@ func unit_position_offset(unit: Combatant) -> Vector2i:
 # -- commands ----------------------------------------------------------------
 
 func cmd_move(unit: Combatant, col: int, row: int) -> void:
-	var plan := movement_plan(unit, col, row)
-	if not bool(plan["ok"]):
-		emit(String(plan["reason"]))
-		return
-	var start: Vector2i = plan["start"]
-	var goal: Vector2i = plan["goal"]
-	var path: Array = plan["path"]
-	var cost := int(plan["cost"])
-	field.remove_occupant(start)
-	field.place(unit, goal)
+	var start := field.find_unit(unit)
+	var goal := Battlefield.offset_to_axial(col, row)
+	var token := field.occupant_token(start)
+	var restriction := Statuses.restriction_reason(
+		unit, Status.Capability.MOVEMENT)
 	var stamina_before := unit.stamina
-	var move_trace := ActionPoints.spend_move(unit, cost,
-		int(plan["stamina_cost"]), Damage.has_effective_modifier_semantic(
-			unit, ModifierSemantic.Query.STAMINA_MUTATION_SUPPRESSED, combat))
+	var plan: Dictionary = NativeReply.require(EgoCommand.move_plan(
+		field._native, unit._native, start, goal, restriction != ""))
+	var suppressed := false
+	if bool(plan["accepted"]):
+		var destination: Vector2i = plan["destination"]
+		suppressed = _stamina_suppressed_at(unit, destination)
+	var result: Dictionary = NativeReply.require(EgoCommand.execute_move(
+		field._native, unit._native, start, goal, token, restriction != "",
+		suppressed))
+	if int(result["status"]) == 0:
+		match int(result["reason"]):
+			CMD_MOVE_RESTRICTED:
+				emit("%s cannot move: %s" % [unit.label(), restriction])
+			CMD_LACKS_MOVEMENT:
+				emit("%s lacks movement for %d,%d" % [unit.label(), col, row])
+			_:
+				emit("%s cannot reach %d,%d" % [unit.label(), col, row])
+		return
 	if _facts:
 		_facts.spend(unit, stamina_before)
-	ScenarioNumericOrdering.append_traces(log, [move_trace])
+	ScenarioNumericOrdering.append_traces(log, [
+		ActionPoints.move_trace(unit, result["report"])])
 	_observe(BattleObservation.Kind.MOVE, unit.instance_id, unit.instance_id)
 	emit("%s moves to %s (%d steps, %d total this round)"
-		% [unit.label(), _at(unit), path.size(), unit.steps_this_round])
+		% [unit.label(), _at(unit), (result["path"] as Array).size(),
+			unit.steps_this_round])
 
 
 ## Attack commands carry an implicit move: issuing an attack against a reachable
 ## target auto-paths the unit into contact, drawing from the same pool.
 func _approach_plan(unit: Combatant, target: Combatant) -> Dictionary:
-	var here := field.find_unit(unit)
-	var there := field.find_unit(target)
-	if Battlefield.distance(here, there) == 1:
-		return {"ok": true, "already_adjacent": true}
-	var best_cost := 1 << 30
-	var best_dest := Vector2i.ZERO
-	var best_path: Array[Vector2i] = []
-	for h in field.neighbours(there):
-		if not (field.tile(h) as Battlefield.Tile).is_free():
-			continue
-		var p := field.path(here, h, false, unit.movement_remaining)
-		if p.is_empty():
-			continue
-		var cost := _path_cost(p)
-		if cost > unit.movement_remaining or cost >= best_cost:
-			continue
-		best_cost = cost
-		best_dest = h
-		best_path = p
-	if best_path.is_empty():
+	var result: Dictionary = NativeReply.require(EgoCommand.approach_plan(
+		field._native, unit._native, field.find_unit(unit),
+		field.find_unit(target)))
+	if not bool(result["accepted"]):
 		return {"ok": false}
+	if bool(result["already_adjacent"]):
+		return {"ok": true, "already_adjacent": true}
 	return {
 		"ok": true,
 		"already_adjacent": false,
-		"cost": best_cost,
-		"destination": best_dest,
-		"path": best_path,
+		"cost": int(result["cost"]),
+		"destination": result["destination"],
+		"path": result["path"],
 	}
 
 
 func _approach(unit: Combatant, target: Combatant) -> bool:
-	var plan := _approach_plan(unit, target)
-	if not bool(plan["ok"]):
-		return false
-	if bool(plan["already_adjacent"]):
-		return true
 	var here := field.find_unit(unit)
-	var destination: Vector2i = plan["destination"]
-	var path: Array = plan["path"]
-	var cost := int(plan["cost"])
-	field.remove_occupant(here)
-	field.place(unit, destination)
+	var target_hex := field.find_unit(target)
+	var token := field.occupant_token(here)
 	var stamina_before := unit.stamina
-	var move_trace := ActionPoints.spend_move(unit, cost, _path_stamina(path),
-		Damage.has_effective_modifier_semantic(
-			unit, ModifierSemantic.Query.STAMINA_MUTATION_SUPPRESSED, combat))
+	var plan: Dictionary = NativeReply.require(EgoCommand.approach_plan(
+		field._native, unit._native, here, target_hex))
+	var suppressed := false
+	if bool(plan["accepted"]) and not bool(plan["already_adjacent"]):
+		var destination: Vector2i = plan["destination"]
+		suppressed = _stamina_suppressed_at(unit, destination)
+	var result: Dictionary = NativeReply.require(EgoCommand.execute_approach(
+		field._native, unit._native, here, target_hex, token, suppressed))
+	var status := int(result["status"])
+	if status == 0:
+		return false
+	if status == 2:
+		return true
 	if _facts:
 		_facts.spend(unit, stamina_before)
-	ScenarioNumericOrdering.append_traces(log, [move_trace])
+	ScenarioNumericOrdering.append_traces(log, [
+		ActionPoints.move_trace(unit, result["report"])])
 	_observe(BattleObservation.Kind.MOVE, unit.instance_id, unit.instance_id)
-	emit("%s closes to %s (%d steps)" % [unit.label(), _at(unit), path.size()])
+	emit("%s closes to %s (%d steps)" % [unit.label(), _at(unit),
+		(result["path"] as Array).size()])
 	return true
+
 
 func _resolve_fatal_event(unit: Combatant) -> Dictionary:
 	var result := DeathLifecycle.resolve_for_scenario(unit, field, state.sides,
@@ -1165,22 +1352,33 @@ func cmd_shoot(unit: Combatant, target: Combatant) -> void:
 	if restriction != "":
 		emit("%s cannot perform ranged: %s" % [unit.label(), restriction])
 		return
-	if unit.ammo <= 0:
-		emit("%s is out of ammunition" % unit.label())
-		return
-	var range_refusal := _ranged_distance_refusal(unit, target)
-	if not range_refusal.is_empty():
-		emit(range_refusal)
-		return
+	var check: Dictionary = NativeReply.require(EgoCommand.ranged_check(
+		field._native, unit._native, field.find_unit(unit),
+		field.find_unit(target), unit.shooting_range, true, false))
+	match int(check["reason"]):
+		CMD_OUT_OF_AMMO:
+			emit("%s is out of ammunition" % unit.label())
+			return
+		CMD_RANGED_ADJACENT:
+			emit("%s is adjacent to %s; choose a non-adjacent ranged target" % [
+				target.label(), unit.label()])
+			return
+		CMD_RANGED_OUT_OF_RANGE:
+			emit("%s is out of range of %s (%d > %d)" % [
+				target.label(), unit.label(), int(check["distance"]),
+				unit.shooting_range])
+			return
 	unit.ammo -= 1
 	_strike(unit, target, Combatant.AttackKind.RANGED)
 
 
 func cmd_rest(unit: Combatant) -> void:
-	if unit.action_spent:
+	var result: Dictionary = NativeReply.require(EgoCommand.execute_rest(
+		unit._native, unit.stamina_base, unit.stamina_recovery,
+		unit.has_flag(&"Зуд")))
+	if int(result["status"]) == 0:
 		emit("%s has already acted" % unit.label())
 		return
-	ActionPoints.rest(unit)
 	emit("%s rests (stamina %d)" % [unit.label(), unit.stamina])
 
 
