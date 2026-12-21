@@ -126,12 +126,14 @@ portable gates are:
 ```bash
 python3 tools/run_godot_tests.py
 python3 -m pytest -q
-python3 oracle/test_fixtures_current.py
 python3 tools/check_oracle_scope.py
 python3 tools/check_deliberations.py
-python3 oracle/test_repository_hygiene.py
 git diff --check
 ```
+
+Full pytest collects the fixture-currency and index-hygiene checks.
+Their standalone entrypoints remain available for focused diagnostics; do not
+run them twice in the common gate set.
 
 The `requires_pack` Python tier and `tests/test_scenario_requires_pack.gd` need
 local generated pack data; a portable skip is not a content validation pass.

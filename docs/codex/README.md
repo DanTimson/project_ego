@@ -4,9 +4,19 @@ This directory contains bounded execution contracts for Codex or another coding
 executor.
 
 - `TASK_TEMPLATE.md` defines the required fields.
-- `tasks/CX-*.md` contains frozen assignments.
-- `../CODEX_WORK_QUEUE.md` is the live state index.
+- `tasks/CX-*.md` contains live frozen assignments (CX-005–007 remain from the first 40).
+- `../CODEX_WORK_QUEUE.md` is the live state index; its DONE rows preserve completed work.
 - `../WORK_ALLOCATION.md` defines authority and escalation.
+
+Completed contracts (CX-001–004 and CX-008–040) are not duplicated in the
+working tree. Retrieve them from the pinned tree:
+`748a189ef49f33b120260cd5f34ea77291905dae:docs/codex/tasks/CX-NNN.md`
+(see [`../history/README.md`](../history/README.md)). Queue rows remain the live
+index for those completed tasks. For subsequent archival batches, record the
+accepted revision and exact paths in the historical index before removing
+completed files; never archive an unresolved assignment. Historical task scope
+declarations remain in the pinned contracts; the standing scope validator
+checks the live declarations and module inventory, not archived tasks.
 
 The task contract, not the chat prompt, is the authoritative scope. A prompt may
 point Codex to a contract but must not silently broaden it.

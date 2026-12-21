@@ -71,7 +71,7 @@ review handoffs have been relocated; do not blanket-move the evidence corpus.
 | [AGENTS.md](AGENTS.md) | Documentation-specific working rules |
 | [WORK_ALLOCATION.md](WORK_ALLOCATION.md) | Semantic ownership, execution and review policy |
 | [CODEX_WORK_QUEUE.md](CODEX_WORK_QUEUE.md) | Live task states |
-| [codex/README.md](codex/README.md) | Frozen contracts and handoff protocol |
+| [codex/README.md](codex/README.md) | Active task contracts, completed-contract retrieval and handoff protocol |
 | [codex/TASK_TEMPLATE.md](codex/TASK_TEMPLATE.md) | Task template |
 | [ORACLE_SCOPE.csv](ORACLE_SCOPE.csv) | Selective oracle module and task-scope policy |
 | [PROVENANCE_AND_DATA_POLICY.md](PROVENANCE_AND_DATA_POLICY.md) | Data/evidence restrictions and holds |
@@ -98,8 +98,9 @@ that acceptance as public-transfer approval or silently reclassify those rows.
 The transfer registry reconciliation belongs to a provenance/governance review.
 
 Update current coverage in place; do not append another live status report for
-each task. Keep task-local acceptance facts in the task and historical review
-records. Preserve accepted decisions and evidence as records; supersede rather
+each task. Keep task-local acceptance facts in the contract or historical
+review record; completed contracts are Git-only at the pinned pre-pruning
+revision. Preserve accepted decisions and evidence as records; supersede rather
 than rewrite substantive decisions. Keep local proprietary inputs/derived
 resources outside Git. Superseded records need not be duplicated in the working tree; see the
 [historical record index](history/README.md) for Git retrieval.

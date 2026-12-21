@@ -161,8 +161,9 @@ runs the task.
 11. VCS integration is human/reviewer owned by default. Executors should not
     commit, stage, reset, rebase, push, or create/remove worktrees unless the
     contract explicitly authorizes it.
-12. A task is complete only when the queue and task file record the review
-    result.
+12. A task is complete only when the queue and task contract record the review
+    result. Completed contracts collapsed from the working tree remain
+    retrievable from the pinned pre-pruning revision (`docs/history/README.md`).
 
 ## 6. Validation and inherited debt
 
@@ -173,12 +174,14 @@ The common portable validation set is:
 ```bash
 python3 tools/run_godot_tests.py
 python3 -m pytest -q
-python3 oracle/test_fixtures_current.py
 python3 tools/check_oracle_scope.py
 python3 tools/check_deliberations.py
-python3 oracle/test_repository_hygiene.py
 git diff --check
 ```
+
+Full pytest collects the fixture-currency and index-hygiene checks.
+Their standalone entrypoints remain available for focused diagnostics; do not
+run them twice in the common gate set.
 
 Task-specific tests and non-headless smoke checks may be added where relevant.
 

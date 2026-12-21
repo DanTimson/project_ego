@@ -64,13 +64,18 @@ locally. Use BLOCKED when a shared invariant or missing dependency stops all wor
 | CX-039 | `SPEC_IMPLEMENTATION` | Production Rust simulation foundation and first migrations | Daniel Timson | `DONE` | CX-037; CX-038; DELIB-0009; independent gates and owner smoke |
 | CX-040 | `SPEC_IMPLEMENTATION` | Native tactical state, activation and command authority | Daniel Timson | `DONE` | CX-039; DELIB-0009; independent corrective gates and owner review |
 
-Task contracts live in `docs/codex/tasks/`.
+Active task contracts (including CX-005–007) live in `docs/codex/tasks/`. Completed
+contracts (CX-001–004 and CX-008–040) are Git-only and retrievable at
+`748a189ef49f33b120260cd5f34ea77291905dae:docs/codex/tasks/CX-NNN.md`;
+see [historical record index](history/README.md).
 
 ## Current assignment policy
 
 The table is the live task-state index. Task-local contracts and their closeouts
-record the frozen specification and review result; executor-era language in a
-historical handoff is not a new assignment or a current state override.
+record the frozen specification and review result; completed contracts are
+retrieved from the pinned pre-pruning tree (see [history/README.md](history/README.md)).
+Executor-era language in a historical handoff is not a new assignment or a
+current state override.
 
 CX-001–004 and CX-008–040 are DONE. CX-005–007 remain BLOCKED: CX-005 requires
 explicit task-local activation even though its declared implementation

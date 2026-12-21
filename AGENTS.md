@@ -4,9 +4,11 @@ This file is for coding agents and human contributors working on Project EGO.
 
 ## Read first
 
-For delegated work, read the frozen task contract under `docs/codex/tasks/`,
-check its base revision and state in `docs/CODEX_WORK_QUEUE.md`, and follow the
-allowed-input and output boundaries. Read `docs/WORK_ALLOCATION.md` before
+For delegated work, read the frozen task contract under `docs/codex/tasks/`
+(active contracts; completed ones are retrieved as historical records via
+`docs/history/README.md`), check its base revision and state in
+`docs/CODEX_WORK_QUEUE.md`, and follow the allowed-input and output
+boundaries. Read `docs/WORK_ALLOCATION.md` before
 delegating or executing implementation; it defines authority and acceptance.
 Consult `docs/README.md` as an index, not a mandatory reading list.
 
@@ -28,8 +30,9 @@ surfaces. Consult only targeted, authorized evidence as questions arise:
 
 Completed contracts, historical review handoffs and archived status snapshots
 are historical references, not current assignments. `docs/history/README.md`
-resolves relocated paths. Do not execute historical host commands blindly or
-use old status prose to override current status or binding decisions.
+resolves relocated paths and Git-only completed task contracts. Do not execute
+historical host commands blindly or use old status prose to override current
+status or binding decisions.
 
 ## Evidence labels
 
@@ -203,12 +206,14 @@ required by the task contract. The common portable gate set is:
 ```bash
 python3 tools/run_godot_tests.py
 python3 -m pytest -q
-python3 oracle/test_fixtures_current.py
 python3 tools/check_oracle_scope.py
 python3 tools/check_deliberations.py
-python3 oracle/test_repository_hygiene.py
 git diff --check
 ```
+
+Full pytest collects the fixture-currency and index-hygiene checks.
+Their standalone entrypoints remain available for focused diagnostics; do not
+run them twice in the common gate set.
 
 Inherited lint debt is not a reason to refactor unrelated files inside a bounded
 task. When touched files already contain gdlint failures, compare the exact same

@@ -17,8 +17,10 @@ in `STATUS.md` and `CODEX_WORK_QUEUE.md`; use the relevant subsystem specificati
 and binding decision rather than copying current-state text into historical
 reports. Historical reports and accepted frozen records are not operational
 instructions. Preserve their original scope, review facts and evidence locators.
-For historical paths relocated during documentation consolidation see
-`history/README.md`. A locator update does not amend a frozen specification.
+For historical paths relocated during documentation consolidation, and for
+completed task contracts collapsed from the working tree, see
+`history/README.md`. A locator or retrieval change does not amend a frozen
+specification.
 
 ## Evidence documents
 

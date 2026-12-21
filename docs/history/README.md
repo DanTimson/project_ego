@@ -32,8 +32,10 @@ unchanged.
 The relocated records are byte-identical to their CX-034 originals. Links among
 the milestone reports remain sibling-relative. Historical shell commands and
 path inventories refer to their original environment; see the current guide for
-current checkout paths. The original task contracts remain under
-[docs/codex/tasks](../codex/README.md); deliberation proceedings remain under
+current checkout paths. Active task contracts (including CX-005–007) are
+kept under [docs/codex/tasks](../codex/README.md). Completed contracts were
+collapsed from the working tree after acceptance and are Git-only at the
+pre-pruning tree listed below. Deliberation proceedings remain under
 [docs/deliberations](../deliberations/README.md) alongside the canonical decisions.
 
 ## Git-only historical records
@@ -42,6 +44,9 @@ Use `git show REV:path` or `git worktree add --detach PATH REV` for historical
 inspection or reproduction, not live instructions. The pre-pruning tree is
 `748a189ef49f33b120260cd5f34ea77291905dae`.
 
+- CX-001–004 and CX-008–040 completed task contracts:
+  `git show 748a189ef49f33b120260cd5f34ea77291905dae:docs/codex/tasks/CX-NNN.md`.
+  The live queue retains their rows; CX-005–007 remain in the working tree.
 - CX-034 status and queue: `git show cdded7f:docs/STATUS.md` and
   `git show cdded7f:docs/CODEX_WORK_QUEUE.md`.
 - CX-034 document-disposition inventory: pre-pruning tree,
