@@ -24,10 +24,7 @@ review handoffs have been relocated; do not blanket-move the evidence corpus.
 | [LAYOUT.md](LAYOUT.md) | Repository and layer ownership |
 | [current/SUBSYSTEMS.md](current/SUBSYSTEMS.md) | Targeted entry points, current campaign/presentation and validation navigation |
 | [LOCAL_CONTENT.md](LOCAL_CONTENT.md) | Private snapshot preparation, discovery, runtime selection and checks |
-| [CX035_CONTENT_INFRASTRUCTURE.md](CX035_CONTENT_INFRASTRUCTURE.md) | CX-035 validation and handoff |
 | [CX036_PROGRESSION.md](CX036_PROGRESSION.md) | Bounded progression, reference inputs and independent review closeout |
-| [CX037_ARCHITECTURE_EVALUATION.md](CX037_ARCHITECTURE_EVALUATION.md) | Rust and modern Godot experimental evaluation; independent review and next steps |
-| [CX038_GODOT_MODERNIZATION.md](CX038_GODOT_MODERNIZATION.md) | Accepted Godot 4.8 migration, validation and packaging closeout |
 | [CX039_RUST_FOUNDATION.md](CX039_RUST_FOUNDATION.md) | Production native foundation, weighted search and RNG ownership |
 | [CX040_TACTICAL_STATE.md](CX040_TACTICAL_STATE.md) | Native tactical state, activation, scheduling, command authority and corrective closeout |
 | [CONTENT_REFERENCE_MODEL.md](CONTENT_REFERENCE_MODEL.md) | Source namespaces, normalization and identity |
@@ -104,5 +101,5 @@ Update current coverage in place; do not append another live status report for
 each task. Keep task-local acceptance facts in the task and historical review
 records. Preserve accepted decisions and evidence as records; supersede rather
 than rewrite substantive decisions. Keep local proprietary inputs/derived
-resources outside Git. The baseline disposition inventory is in
-[history/CX-034-document-disposition.tsv](history/CX-034-document-disposition.tsv).
+resources outside Git. Superseded records need not be duplicated in the working tree; see the
+[historical record index](history/README.md) for Git retrieval.

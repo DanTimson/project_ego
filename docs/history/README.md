@@ -36,20 +36,25 @@ current checkout paths. The original task contracts remain under
 [docs/codex/tasks](../codex/README.md); deliberation proceedings remain under
 [docs/deliberations](../deliberations/README.md) alongside the canonical decisions.
 
-## Archived current-state snapshots
+## Git-only historical records
 
-- [CX-034 STATUS](status/CX-034-STATUS.md) — complete prior coverage and accumulated
-  implementation notes, including stale review-era statements.
-- [CX-034 CODEX_WORK_QUEUE](status/CX-034-CODEX_WORK_QUEUE.md) — original queue
-  and historical assignment/audit prose, including superseded review states.
+Use `git show REV:path` or `git worktree add --detach PATH REV` for historical
+inspection or reproduction, not live instructions. The pre-pruning tree is
+`748a189ef49f33b120260cd5f34ea77291905dae`.
 
-These snapshots are byte-identical to the prior live files. They are not
-additional current status surfaces. Original versions of other changed live
-files remain available at the same baseline commit.
-
-## Consolidation inventory
-
-[CX-034-document-disposition.tsv](CX-034-document-disposition.tsv) records the
-original path, primary destination, classification, action and original SHA-256
-for each document at the baseline (including root README/AGENTS and the CX-030
-brief). It is a historical migration record, not a second live documentation index.
+- CX-034 status and queue: `git show cdded7f:docs/STATUS.md` and
+  `git show cdded7f:docs/CODEX_WORK_QUEUE.md`.
+- CX-034 document-disposition inventory: pre-pruning tree,
+  `docs/history/CX-034-document-disposition.tsv`.
+- CX-035 infrastructure handoff and frozen gate: `0d0e771`,
+  `docs/CX035_CONTENT_INFRASTRUCTURE.md` and `tools/cx035_gate.py`.
+- CX-037 prototype, benchmark and harness evaluation: `b29945a`,
+  `experiments/cx037/`, `tools/cx037_*`,
+  `docs/CX037_ARCHITECTURE_EVALUATION.md` and
+  `docs/codex/CX037_HARNESS_EVALUATION.md`.
+- CX-038 modernization handoff: `0791ddd:docs/CX038_GODOT_MODERNIZATION.md`.
+- Heterogeneous harness pilot, report and tests: `b409df8`,
+  `tools/harness_pilot.py`, `tools/test_harness_pilot.py` and
+  `docs/codex/HARNESS_PILOT.md`.
+- Retired historical capture scripts and empty test stubs: pre-pruning tree.
+  Historical reports retain their original commands and filenames.

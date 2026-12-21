@@ -4,12 +4,10 @@ This is the live implementation/compatibility coverage map, not a release claim.
 Baseline: accepted [CX-040](CX040_TACTICAL_STATE.md) on Godot
 `4.8.stable.official.6b1d9928d`: native spatial state, activation, scheduling
 and command preflight/movement/rest/pass authority, alongside CX-039 weighted
-search and both RNG state machines. GDScript retains unmigrated rules and presentation. Retains the accepted CX-036
-simulation behavior and CX-037 isolated architecture experiments; update the
-relevant coverage cells when new
-work is accepted. See [documentation navigation](README.md) for topic ownership
-and [the task queue](CODEX_WORK_QUEUE.md) for review states. Detailed historical
-status prose remains in [the CX-034 snapshot](history/status/CX-034-STATUS.md).
+search and both RNG state machines. GDScript retains unmigrated rules and
+presentation. The accepted CX-036 simulation behavior remains in scope; update
+coverage cells when new work is accepted. See [documentation navigation](README.md) for topic ownership
+and [the task queue](CODEX_WORK_QUEUE.md) for review states. Historical status prose: `git show cdded7f:docs/STATUS.md`.
 
 ## Playable native scope
 
@@ -83,45 +81,15 @@ and contested routes remain regression gates.
 
 ## Validation and release boundary
 
-CX-034 is DONE after independent review and the host playthrough. The accepted
-baseline reports 356 pytest passes and 52 passing Godot scripts with one expected
-missing-pack skip. These are historical acceptance results, not a new test run.
 Use [validation and release navigation](current/SUBSYSTEMS.md#validation-and-release)
-for current commands and [the CX-034 handoff](history/milestones/CX034_PROVINCE_CAMPAIGN.md)
-for the exact review record. CX-035 is DONE after independent implementation
-review and corrected host gates: independent portable pytest 389 passes / nine
-skips; native Godot portable 52 passes / one expected skip, content 53 passes /
-zero skips. It adds local content discovery, snapshot preparation and execution
-workflow infrastructure, without changing gameplay semantics or runtime pack
-bytes. See [CX-035 handoff](CX035_CONTENT_INFRASTRUCTURE.md) and
-[local content guide](LOCAL_CONTENT.md). Historical source inputs remain
-required; the CX-035 NH bundle is DAT-only. CX-036 additionally indexes an
-identified NH distribution and its documentation without claiming a complete
-NH rules profile. CX-036 is DONE after independent review and combined-tree
-gates (portable Python 417/9, Godot 63/1; content Python 424/2, Godot 64/0,
-passes/skips). See [CX-036 closeout](CX036_PROGRESSION.md#independent-review-and-integration-closeout).
-CX-037 is DONE as an isolated architecture evaluation: the owner reproduced
-the Godot 4.3 standing gates and benchmark correctness checks. At that checkpoint both newer
-Godot candidates had four failing production test scripts; experimental
-Rust extension and CLI results did not authorize a runtime change. See
-[CX-037 closeout](CX037_ARCHITECTURE_EVALUATION.md#independent-review-and-closeout).
-CX-038 is DONE: Godot 4.8 is the accepted production runtime. The four
-regressions were resolved, clean imports stabilized, the public/private
-Windows pair passed actual executable smokes, and the owner reported that
-in-game presentation was satisfactory. Independent portable Godot: 63
-passes / one missing-pack skip. No production Rust or rules migration. See
-[CX-038 closeout](CX038_GODOT_MODERNIZATION.md#independent-review-and-acceptance).
-CX-039 is DONE after independent source review, the fatal-refusal correction,
-repeat native and standing gates (portable Python 430/9, Godot 64/1; content
-Python 437/2, Godot 65/0), Windows package pair and satisfactory interactive
-owner review. Rust ownership is limited to this migration boundary; no new
-compatibility or release claim. See
-[CX-039 closeout](CX039_RUST_FOUNDATION.md#independent-review-and-acceptance).
-CX-040 is DONE after independent source review, R1–R4 corrections, repeat
-native/standing gates, 12,804 original and 48 corrective exact comparisons,
-matched benchmark signatures, Windows package pair and owner interactive
-review. See [CX-040 closeout](CX040_TACTICAL_STATE.md#independent-review-and-acceptance)
+for current commands. CX-040 passed independent source review, native and
+standing gates, 12,804 original and 48 corrective exact comparisons, matched
+benchmark signatures, Windows package pair and interactive owner review.
+See [CX-040 closeout](CX040_TACTICAL_STATE.md#independent-review-and-acceptance)
 for performance regressions and retained edge-case limitations.
+Prior results remain recoverable from the [historical record index](history/README.md)
+and [task queue](CODEX_WORK_QUEUE.md); they are not current test runs.
+
 Milestone 0.2 is a separate historical released
 prototype (`aa0de561f53889d2465fd75c80a3a3f40c986f0d`); acceptance of later native
 milestones is not a new packaged release or a declaration of full compatibility.

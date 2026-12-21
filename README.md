@@ -10,41 +10,23 @@ The project is built around a deterministic rules core rather than around copied
 original code or bundled game data. Mechanics are recovered from published
 descriptions, controlled observation, extracted local data, and inspection of
 the original executable, then restated as new specifications, tests, oracle
-logic, and GDScript implementation.
+logic, and Rust/GDScript implementation.
 
 See [docs/PROVENANCE_AND_DATA_POLICY.md](docs/PROVENANCE_AND_DATA_POLICY.md) for
 the evidence and data policy.
 
 ## Current state
 
-The accepted development baseline is CX-034. Project EGO now has a playable
-native strategic and tactical campaign foundation, not only a headless combat
-prototype. Implemented surfaces include:
+The accepted development baseline is CX-040, with Godot 4.8 presentation
+and Rust ownership of weighted search, RNG, tactical spatial state,
+activation, scheduling and non-strike command authority. GDScript retains
+unmigrated rules, campaign and presentation. Python is a selective oracle.
 
-- deterministic tactical combat, side/round scheduling, movement, melee,
-  counterattack, ranged attacks, typed statuses and bounded activated-action
-  composition;
-- a standalone battle, Ford/Watchpost campaign, native strategic campaign,
-  contested faction campaign, and province exploration/hero mode;
-- authored economy, construction, recruitment, persistent armies, garrisons,
-  heroes, XP, equipment, sites and tribute; distinct strategic checkpoint slots;
-- local resource resolution, authored fallback art and audio, responsive
-  presentation and ordered battle playback;
-- profile-qualified content identity and scenario injection, with an independent
-  selective Python oracle, portable fixtures and local-content test tiers.
-
-These are bounded implementation claims. Native strategic economy, progression
-and rival policy are not recovered Genesis/NH rules. The production action
-composition path supports a limited typed subset, not every reference action or
-all spell/effect families. Exact legacy RNG sequencing, automatic timed-status
-lifecycle, large-unit footprints, wider content coverage and original strategic
-and AI compatibility remain incomplete. Milestone 0.2 is a historical released
-prototype; later accepted development work does not by itself constitute another
-packaged release or a stable community API.
-
-Start with [the documentation index](docs/README.md),
-[current coverage](docs/STATUS.md) and [the subsystem guide](docs/current/SUBSYSTEMS.md)
-for the relevant implementation and test boundaries.
+See [current coverage](docs/STATUS.md) for implemented and unresolved
+compatibility boundaries, the [documentation index](docs/README.md) for
+navigation, and the [subsystem guide](docs/current/SUBSYSTEMS.md) for entry
+points. Native gameplay does not establish original-game compatibility.
+Milestone 0.2 is a historical release, not the current development baseline.
 
 ## Quick start
 

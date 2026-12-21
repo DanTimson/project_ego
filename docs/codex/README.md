@@ -47,6 +47,24 @@ in the existing worktree. A chat prompt alone never expands authority.
   Only use an independently accepted patch; this helper does not review scope
   or provenance. Run without concurrent Git writers.
 
+## Execution artifact lifecycle
+
+Prepare isolated worktrees from accepted main and verified canonical local
+content, not a previous executor checkout. Keep private source inputs,
+observations and sealed prepared content. Reuse an owner-provided Cargo cache
+where isolation permits; worker builds may require separate targets.
+After independent acceptance, verify changed source paths against the accepted
+revision, then retire temporary worktrees, capsules, disposable packages and
+build products. Preserve unique evidence, not whole execution directories.
+Historical contracts and commands are retrieved from their pinned Git revision;
+do not run old milestone drivers as current gates.
+
+For coherent independently gated tasks, prefer a direct Flash worker or a bounded
+dependency-aware pool. Escalate ambiguous or architecture-critical tasks to Pro
+or Codex; use independent owner review. The synthetic pilot demonstrated
+functionality, not general comparative performance or a security boundary
+(see `b409df8:docs/codex/HARNESS_PILOT.md`).
+
 ## Completion handoff
 
 Every returned task must report:

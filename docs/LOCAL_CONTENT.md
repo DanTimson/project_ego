@@ -1,6 +1,6 @@
 # Local content (mixed lineage only)
 
-Use a fresh isolated CX-035 worktree with this patch, Python 3.12, g++ (C++17),
+Use an isolated current-revision worktree, Python 3.12, g++ (C++17),
 pytest and the configured Godot 4 (`GODOT_BIN`). Run from its root. This is not a
 redistribution recipe. Never commit, upload or attach the sources, private logs,
 query results or products. No downloads, implicit home lookup or shell edits.
@@ -16,26 +16,24 @@ not untrusted inputs. Do not edit sources or run concurrent writers during use.
   files; `EGO_GENESIS_DAT`, `EGO_GENESIS_VAR` = their respective **inner**
   dat and var directories (checked member for member); `EGO_LEGACY_ART_ROOT`
   = historical review root with original indexes, mappings, private conversion
-  and sound manifest/payloads. Keep it intact; see [handoff](CX035_CONTENT_INFRASTRUCTURE.md).
+  and sound manifest/payloads. Keep it intact; the original CX-035 handoff is
+  available in Git (see [history](history/README.md)).
 - NH: `EGO_NH_DAT` = exact recursive local DAT tree. No VAR, executable,
   established release number, pack, runtime mapping or gameplay support here.
 
 ```sh
-python3 tools/cx035_gate.py portable --preflight
-python3 tools/cx035_gate.py portable
-python3 tools/cx035_gate.py sources
 python3 tools/content_prepare.py prepare --snapshot all
 python3 tools/content_prepare.py verify --snapshot all
-python3 tools/cx035_gate.py content
 ```
 
-The CX-035 gate checks the linked worktree, HEAD and main against the frozen
-base. `sources` validates local inputs without building. The other modes run
-the contract commands (add `--preflight` to check layout/content only).
-Portable requires no pack. Content verifies both snapshots, selects local assets
-for child processes, re-runs pytest's requires_pack tier explicitly and rejects
-missing Godot pack success or any Godot skip. Inspect output for host errors.
-A clean gate is not proof of equivalence or permission to integrate.
+Preparation is optional when using a verified copied store. The owner keeps one
+canonical prepared store at `.local/content/`, the identified NH store and
+seal at `.local/cx036/`, and the eight-table pack at `packs/genesis/data/`.
+Copy these into an isolated verification or execution checkout, including all
+sibling seals. Source paths must be external to that checkout. Do not copy the
+previous milestone's worktree or use its generated artifacts as canonical inputs.
+The fixed-base CX-035 gate is historical; use current validation instructions
+in [the subsystem guide](current/SUBSYSTEMS.md#validation-and-release).
 
 CX-038 changed the POSIX executable mode handling in `tools/build_demo.py`,
 which is a pinned Genesis generator. A pre-CX-038 Genesis seal is therefore

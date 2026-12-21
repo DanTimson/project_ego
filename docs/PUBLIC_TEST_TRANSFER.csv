@@ -1,5 +1,4 @@
 artifact_or_pattern,area,basis,necessity_class,transfer_class,required_action,status,notes
-tests/test_pipeline.gd,project-authored rule pipeline,project architecture,N0_PUBLIC,T0_RETAIN,Transfer unchanged after ordinary review,ready_candidate,No legacy function structure required.
 tests/test_rng.gd,native deterministic RNG,project architecture,N0_PUBLIC,T0_RETAIN,Transfer as native-profile verification,ready_candidate,Keep separate from exact Genesis RNG.
 tests/test_legacy_rng.gd; oracle/test_legacy_rng.py; oracle/test_legacy_rng_scenario.py,exact Genesis RNG,public CRT recurrence plus binary adapter/topology vectors,N4_PROFILE,T2_REIMPLEMENT,Export address-free golden vectors and independently rebuild legacy-profile tests,profile_blocked,Exact call topology belongs only to an explicit legacy profile.
 tests/test_damage.gd; oracle/test_combat.py,combat formulas,mixed public formulas and binary exact edges,N0_PUBLIC + N2_EXACT_EDGE,T1_SANITIZE + T2_REIMPLEMENT,Split public formula cases from binary-only truncation/provider-edge cases; replace addresses with claim IDs,split_required,Broad formulas transfer; narrow exact edges need neutral vectors.

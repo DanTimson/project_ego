@@ -23,7 +23,7 @@ Confidence and evidence terminology is defined in `AGENTS.md`.
 
 | ID | Question | Why deferred | Reactivation trigger |
 |---|---|---|---|
-| 6 | **Exhausted level-up pools.** | Ordinary candidate collection is recovered, but `core/model/option.gd` and `tests/test_options.gd` are empty and no parity fixture reaches an underfull caller. Choosing a fallback now would create an unsupported gameplay rule. | Implement the option consumer and synthetic empty/one/fewer-than-requested fixtures; state the target profile; attempt public/black-box evidence before binary work. |
+| 6 | **Exhausted level-up pools.** | Ordinary candidate collection is recovered, but the historical option stub did not exercise an underfull caller; the CX-036 bounded progression policy does not establish exact compatibility. Choosing a fallback now would create an unsupported gameplay rule. | Implement the option consumer and synthetic empty/one/fewer-than-requested fixtures; state the target profile; attempt public/black-box evidence before binary work. |
 | 6b | **All-zero weighted roller behaviour.** | The normal path assumes a positive total and `LegacyRng` deliberately raises. The primitive may be unreachable if the future caller guards positive totals. | Demonstrate a reachable all-zero caller after filtering, or prove the caller guard; then ask only for the remaining observable branch. |
 
 See `LEVEL_UP_EDGE_AUDIT.md`.

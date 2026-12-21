@@ -72,7 +72,7 @@ The table is the live task-state index. Task-local contracts and their closeouts
 record the frozen specification and review result; executor-era language in a
 historical handoff is not a new assignment or a current state override.
 
-CX-001–004 and CX-008–036 are DONE. CX-005–007 remain BLOCKED: CX-005 requires
+CX-001–004 and CX-008–040 are DONE. CX-005–007 remain BLOCKED: CX-005 requires
 explicit task-local activation even though its declared implementation
 dependencies are accepted; CX-006 and CX-007 retain their own dependencies and
 requirements. No task is implicitly authorized by this queue.
@@ -86,5 +86,4 @@ and CX-022 implements a bounded portion; commander/squad and legacy composition
 remain incomplete. PV-1 and RS-1 remain held/deferred. A DONE task does not imply
 that all related compatibility questions are closed.
 
-[Original CX-034 queue snapshot](history/status/CX-034-CODEX_WORK_QUEUE.md)
-retains superseded assignment and post-0.2 review prose for historical inspection.
+For superseded queue prose, use `git show cdded7f:docs/CODEX_WORK_QUEUE.md`.
