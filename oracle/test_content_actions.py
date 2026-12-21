@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import copy
-import json
 
 import pytest
 
@@ -10,7 +9,6 @@ import action_execution
 import actions
 import content
 import content_actions as ca
-import handlers
 import scenario
 
 
@@ -168,90 +166,6 @@ def test_profile_defaults_and_overlay_inheritance_are_pack_qualified():
     assert genesis.source_map[700] == native.source_map[700] == "legacy:action/700"
     assert set(genesis.definitions) == {"crushing_blow", "shield_bash",
                                         "legacy:action/700"}
-
-
-def test_legacy_var_grant_inherits_genesis_stock_without_manifest(tmp_path):
-    pack_dir = tmp_path / "legacy"
-    (pack_dir / "data").mkdir(parents=True)
-    (pack_dir / "bindings.json").write_text(json.dumps({
-        "pack": "legacy", "version": "v1", "abilities": {}}), encoding="utf-8")
-    tables = {
-        "unit.json": {"records": [{"index": 1, "Name": "Legacy actor",
-            "Life": 20, "Attack": 6, "CounterAttack": 3, "Defence": 1,
-            "Stamina": 10, "Morale": 10, "Speed": 3,
-            "Abilityes": [{"ref": 1}]}]},
-        "unit_upg.json": {"records": [{"index": 1, "Name": "Tracked grant",
-                                         "Upg Type": 388, "Quantity": 7}]},
-        "ability_num.json": {"records": [{"index": 1, "Number": 388,
-                                            "Name": "Tracked action"}]},
-    }
-    for name, payload in tables.items():
-        (pack_dir / "data" / name).write_text(json.dumps(payload), encoding="utf-8")
-    registry = content.AbilityRegistry(); handlers.register_all(registry)
-    db = content.ContentDb.load("legacy", str(pack_dir), registry,
-        {"unit": "unit.json", "unit_upg": "unit_upg.json",
-         "ability_num": "ability_num.json"})
-    provenance = db.content_provenance()
-    spec = {"name": "legacy", "profile": "genesis", "seed": 1,
-            "death_replacement_load_mode": "permissive",
-            "content": {"pack": "legacy", "version": "v1"},
-            "battlefield": {"width": 2, "height": 1}, "sides": [
-                {"id": 0, "units": [{"id": "legacy-1", "def": "legacy:unit/1",
-                                       "at": [0, 0]}]},
-                {"id": 1, "units": [{"id": "dummy", "name": "Dummy",
-                                       "life": 10, "at": [1, 0]}]}], "commands": []}
-    sc = scenario.Scenario(spec, content_provider=db)
-    granted = sc.unit_catalogues["legacy-1"]["shield_bash"]
-    assert granted.magnitude == 7
-    assert sc.catalogue["shield_bash"].magnitude == 0
-
-
-@pytest.mark.parametrize("bad_quantity", ["bad", [7]])
-def test_malformed_legacy_action_quantity_stays_action_validation(
-        tmp_path, bad_quantity):
-    pack_dir = tmp_path / "legacy"
-    (pack_dir / "data").mkdir(parents=True)
-    (pack_dir / "bindings.json").write_text(json.dumps({
-        "pack": "legacy", "version": "v1", "abilities": {}}), encoding="utf-8")
-    tables = {
-        "unit.json": {"records": [{"index": 1, "Name": "Legacy actor",
-            "Life": 20, "Attack": 6, "CounterAttack": 3, "Defence": 1,
-            "Stamina": 10, "Morale": 10, "Speed": 3,
-            "Abilityes": [{"ref": 1}]}]},
-        "unit_upg.json": {"records": [{"index": 1, "Name": "Malformed grant",
-            "Upg Type": 388, "Quantity": bad_quantity}]},
-        "ability_num.json": {"records": [{"index": 1, "Number": 388,
-            "Name": "Tracked action"}]},
-    }
-    for name, payload in tables.items():
-        (pack_dir / "data" / name).write_text(json.dumps(payload), encoding="utf-8")
-    registry = content.AbilityRegistry()
-    handlers.register_all(registry)
-    db = content.ContentDb.load("legacy", str(pack_dir), registry,
-        {"unit": "unit.json", "unit_upg": "unit_upg.json",
-         "ability_num": "ability_num.json"})
-    spec = {"name": "legacy", "profile": "genesis", "seed": 1,
-            "death_replacement_load_mode": "permissive",
-            "content": {"pack": "legacy", "version": "v1"},
-            "battlefield": {"width": 2, "height": 1}, "sides": [
-                {"id": 0, "units": [{"id": "legacy-1", "def": "legacy:unit/1",
-                                     "at": [0, 0]}]},
-                {"id": 1, "units": [{"id": "dummy", "name": "Dummy",
-                                     "life": 10, "at": [1, 0]}]}], "commands": []}
-
-    with pytest.raises(ca.ActionCompositionError) as exc:
-        scenario.Scenario(copy.deepcopy(spec), content_provider=db)
-    assert {d["code"] for d in exc.value.diagnostics} == {"malformed_grant"}
-
-    spec["action_load_mode"] = "permissive"
-    sc = scenario.Scenario(spec, content_provider=db)
-    assert any(d["code"] == "malformed_grant" for d in sc.action_diagnostics)
-    assert "shield_bash" not in sc.unit_catalogues["legacy-1"]
-    assert sc.action_refusals["legacy-1"]["shield_bash"]
-    sc.cmd_action(sc.units["legacy-1"], "shield_bash", sc.units["dummy"])
-    assert "unresolved action grant" in sc.log[-1]
-    sc.cmd_rest(sc.units["dummy"])
-    assert sc.units["dummy"].resting
 
 
 def test_cl1_parser_drops_dead_field_and_ordinary_retaliation_remains():

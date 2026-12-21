@@ -65,9 +65,9 @@ def canonical_fingerprint(value) -> str:
 class ScenarioContentProvider:
     """Small in-memory provider for portable synthetic tests and callers.
 
-    ``ContentDb`` implements the same scenario-provider seam for locally loaded
-    packs;
-    this container is not a second pack parser or registry.  A caller-supplied
+    This provider supplies already-normalized synthetic definitions. Local-pack
+    roster construction is owned by production, not the selective Python oracle.
+    A caller-supplied
     fingerprint is an assertion, never a substitute for observing the current
     canonical snapshot.
     """
@@ -387,7 +387,6 @@ class ContentDb:
         self.index = identity.Index(pack=pack.id)
         for table_name, records in pack.tables.items():
             self.index.add_table(table_name, records)
-        self._active_action_composition = None
 
     @classmethod
     def load(cls, pack_id: str, pack_dir: str, registry: AbilityRegistry,
@@ -417,9 +416,7 @@ class ContentDb:
         binding = self.pack.binding(opcode)
         return binding.semantics if binding is not None else ()
 
-    # Scenario composition seam.  Keeping this on the constructed ContentDb
-    # reuses the existing pack/roster loader instead of creating a parallel pack
-    # model for scenarios.
+    # Retain pack metadata and binding/composition checks, not roster execution.
     def content_provenance(self) -> dict:
         return self.pack.provenance()
 
@@ -436,68 +433,11 @@ class ContentDb:
 
     def compose_actions(self, profile: str,
                         mode: str = content_actions.STRICT):
-        result = content_actions.compose(self.pack.id, profile,
-                                         self.pack.action_overlay, mode)
-        self._active_action_composition = result
-        return result
-
-    def resolve_action_grant(self, source_id: int, magnitude):
-        composed = self._active_action_composition
-        if composed is None or source_id not in composed.source_map:
-            return None
-        canonical_id = composed.source_map[source_id]
-        if canonical_id == "shield_bash" and (
-                not isinstance(magnitude, int) or isinstance(magnitude, bool)):
-            return {
-                "source_id": source_id,
-                "error": "action grant source %d (%s) requires integer Quantity"
-                         % (source_id, canonical_id),
-            }
-        overrides = ({"magnitude": magnitude}
-                     if canonical_id == "shield_bash" else {})
-        return {"source_id": source_id, "overrides": overrides}
+        return content_actions.compose(self.pack.id, profile,
+                                       self.pack.action_overlay, mode)
 
     def resolve_definition(self, content_id: str):
-        """Return one fresh, normalized scenario construction record.
-
-        Local `.var` records are normalized by the existing Roster.  The
-        temporary roster result is copied into plain data before Scenario owns
-        or mutates it, and an incomplete definition is rejected rather than
-        silently dropping unresolved abilities.
-        """
-        from roster import Roster
-
-        built = Roster(self).build(content_id)
-        if built is None:
-            return None
-        if not built.complete:
-            reasons = "; ".join(str(item) for item in built.unresolved[:3])
-            raise ValueError("canonical definition %r is incomplete: %s"
-                             % (content_id, reasons))
-        unit = built.unit
-        record = {
-            "name": unit.name,
-            "attack": unit.attack,
-            "counter_attack": unit.counter_attack,
-            "ranged_attack": unit.ranged_attack,
-            "shooting_range": unit.shooting_range,
-            "defence": unit.defence,
-            "ranged_defence": unit.ranged_defence,
-            "resist": unit.resist,
-            "life": unit.life,
-            "life_base": unit.life_base,
-            "stamina": unit.stamina,
-            "stamina_base": unit.stamina_base,
-            "morale": unit.morale,
-            "morale_base": unit.morale_base,
-            "speed": unit.speed,
-            "ammo": unit.ammo,
-            "attack_bonus": unit.attack_bonus,
-            "defence_bonus": unit.defence_bonus,
-            "conditional_bonus": unit.conditional_bonus,
-            "flags": sorted(unit.flags),
-            "subtypes": sorted(unit.subtypes),
-            "__scenario_action_grants": copy.deepcopy(built.action_grants),
-            "modifiers": [modifier.to_dict() for modifier in unit.modifiers],
-        }
-        return copy.deepcopy(record)
+        """Refuse the retired real-pack construction path explicitly."""
+        raise ValueError("Python real-pack roster construction is retired; "
+                         "use a normalized ScenarioContentProvider for oracle "
+                         "scenarios or the production runtime for local packs")

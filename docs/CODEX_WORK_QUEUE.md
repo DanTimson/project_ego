@@ -63,6 +63,7 @@ locally. Use BLOCKED when a shared invariant or missing dependency stops all wor
 | CX-038 | `SPEC_IMPLEMENTATION` | Godot modernization and compatibility cutover | Daniel Timson | `DONE` | CX-037; independent 4.8 gates, package pair and owner smoke |
 | CX-039 | `SPEC_IMPLEMENTATION` | Production Rust simulation foundation and first migrations | Daniel Timson | `DONE` | CX-037; CX-038; DELIB-0009; independent gates and owner smoke |
 | CX-040 | `SPEC_IMPLEMENTATION` | Native tactical state, activation and command authority | Daniel Timson | `DONE` | CX-039; DELIB-0009; independent corrective gates and owner review |
+| CX-041 | `GOVERNANCE_HARDENING` | Selective oracle retirement and execution consolidation | Daniel Timson | `DONE` | CX-040; DELIB-0008 §7 and §9; owner validation |
 
 Active task contracts (including CX-005–007) live in `docs/codex/tasks/`. Completed
 contracts (CX-001–004 and CX-008–040) are Git-only and retrievable at
@@ -72,12 +73,12 @@ see [historical record index](history/README.md).
 ## Current assignment policy
 
 The table is the live task-state index. Task-local contracts and their closeouts
-record the frozen specification and review result; completed contracts are
-retrieved from the pinned pre-pruning tree (see [history/README.md](history/README.md)).
+record the frozen specification and review result; archived contracts are
+retrieved from their pinned historical trees (see [history/README.md](history/README.md)).
 Executor-era language in a historical handoff is not a new assignment or a
 current state override.
 
-CX-001–004 and CX-008–040 are DONE. CX-005–007 remain BLOCKED: CX-005 requires
+CX-001–004 and CX-008–041 are DONE. CX-005–007 remain BLOCKED: CX-005 requires
 explicit task-local activation even though its declared implementation
 dependencies are accepted; CX-006 and CX-007 retain their own dependencies and
 requirements. No task is implicitly authorized by this queue.

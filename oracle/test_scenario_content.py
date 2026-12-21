@@ -280,7 +280,7 @@ def test_provider_free_inline_identity_comes_only_from_id():
     assert built.instance_id == "attacker-1"
 
 
-def test_content_db_adapts_existing_roster_loader_to_the_provider_seam(tmp_path):
+def test_content_db_preserves_metadata_but_refuses_retired_roster_construction(tmp_path):
     pack_dir = tmp_path / "synthetic"
     (pack_dir / "data").mkdir(parents=True)
     (pack_dir / "bindings.json").write_text(json.dumps({
@@ -303,21 +303,16 @@ def test_content_db_adapts_existing_roster_loader_to_the_provider_seam(tmp_path)
     assert provenance["version"] == "db-v1"
     assert provenance["build"] == "db-build"
     assert provenance["fingerprint"].startswith("sha256:")
-    resolved = db.resolve_definition("synthetic:unit/5")
-    assert resolved["name"] == "Database synthetic"
-    resolved["subtypes"].append("changed")
-    assert db.resolve_definition("synthetic:unit/5")["subtypes"] == ["77"]
-
+    with pytest.raises(ValueError, match="real-pack roster construction is retired"):
+        db.resolve_definition("synthetic:unit/5")
     spec = canonical()
     spec["content"] = provenance
     spec["sides"][0]["units"][0] = {
         "id": "db-1", "def": "synthetic:unit/5", "at": [0, 0],
         "overrides": {"stamina": 4},
     }
-    sc = scenario.Scenario(spec, content_provider=db)
-    assert sc.units["db-1"].content_id == "synthetic:unit/5"
-    assert sc.units["db-1"].instance_id == "db-1"
-    assert sc.units["db-1"].name == "Database synthetic"
+    with pytest.raises(ValueError, match="real-pack roster construction is retired"):
+        scenario.Scenario(spec, content_provider=db)
 
 
 def test_generated_cross_language_fixture_matches_python():

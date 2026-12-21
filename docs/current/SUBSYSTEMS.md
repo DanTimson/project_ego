@@ -135,8 +135,10 @@ Full pytest collects the fixture-currency and index-hygiene checks.
 Their standalone entrypoints remain available for focused diagnostics; do not
 run them twice in the common gate set.
 
-The `requires_pack` Python tier and `tests/test_scenario_requires_pack.gd` need
-local generated pack data; a portable skip is not a content validation pass.
+The `requires_pack` Python tier checks local pack discovery/provenance;
+`tests/test_scenario_requires_pack.gd` additionally checks production pack-to-unit
+construction. Both need local generated pack data; a portable skip is not a
+content validation pass.
 The selective Python oracle is governed by DELIB-0008 and `docs/ORACLE_SCOPE.csv`;
 new native features do not automatically require a full Python mirror. Rendering,
 input and local audio checks require the host when the executor cannot render.

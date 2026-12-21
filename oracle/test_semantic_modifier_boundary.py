@@ -12,7 +12,6 @@ import content
 import modifier_semantic as semantic
 import turn
 from modifier import Hook, Modifier
-from roster import Roster
 from tools.extract import make_bindings
 
 
@@ -100,27 +99,6 @@ def test_generated_genesis_mapping_is_profile_qualified(monkeypatch):
     assert genesis["19"]["semantics"] == ["morale.underflow_suppressed"]
     assert all("semantics" not in arbitrary[str(opcode)]
                for opcode in (18, 19, 38))
-
-
-def test_roster_translates_only_explicit_binding_semantics(tmp_path):
-    directory = write_binding(tmp_path, "legacy", {
-        "18": {"handler": "noop", "hook": "STAMINA",
-               "semantics": ["stamina.mutation_suppressed"]}})
-    pack = content.ContentPack("legacy")
-    errors = pack.load_bindings(str(directory / "bindings.json"))
-    pack.tables = {
-        "unit": {1: {"index": 1, "Name": "Bound", "Abilityes": [1]}},
-        "unit_upg": {1: {"index": 1, "Name": "Legacy", "Upg Type": 18,
-                         "Quantity": 0}},
-        "ability_num": {1: {"index": 1, "Number": 18, "Name": "Legacy"}},
-    }
-    reg = registry()
-    db = content.ContentDb(pack, reg, pack.report(reg, errors))
-    built = Roster(db).build("legacy:unit/1")
-    assert built.complete
-    runtime = built.unit.modifiers[0]
-    assert runtime.ability == 18
-    assert runtime.has_semantic(semantic.Query.STAMINA_MUTATION_SUPPRESSED)
 
 
 def test_stamina_semantic_and_raw_negative_control():

@@ -2,7 +2,8 @@
 
     python3 oracle/make_fixtures.py tests/fixtures/
 
-Writes rng_fixture.json and pipeline_fixture.json.
+Regenerates the live fixture set. The roster fixture is frozen; see
+oracle/test_fixtures_current.py and docs/history/README.md.
 
 COMMIT THE OUTPUT. Do not wire this into the test run. A fixture regenerated at
 test time records whatever the code currently does, so the test can never fail
@@ -28,7 +29,6 @@ import scenario as scenmod
 import handlers as handlermod
 import counterattack as camod
 import statuses as stmod
-import roster as rostermod
 from modifier import Hook, Modifier, Pipeline
 from combat import AttackKind, Combatant, Rng
 
@@ -967,123 +967,6 @@ def status_fixture() -> dict:
                 [{"id": "innate", "duration": stmod.PERMANENT}], 20)
     return fx
 
-def roster_fixture() -> dict:
-    """A SELF-CONTAINED pack: bindings and tables embedded, not read.
-
-    Every other fixture describes inputs the test constructs. This one has to
-    carry the .var-derived TABLES too, because the real ones live in
-    packs/<id>/data/ which is gitignored and machine-local. A test that read
-    them would pass or fail depending on whose machine ran it — worthless in CI.
-
-    The records below are shaped like the real ones (compound rows included) but
-    are ours, so nothing here redistributes anyone's content.
-    """
-    units = [
-        {"index": 1, "label": "", "Name": "Мечник", "Life": 17, "Attack": 7,
-         "CounterAttack": 7, "Defence": 3, "RangedDefence": 5, "Resist": 1,
-         "Speed": 2, "Stamina": 10, "Morale": 10, "Subtype": [1, 6],
-         "Abilityes": [{"ref_label": "Parry", "ref": 10},
-                       {"ref_label": "Bundle", "ref": 11}]},
-        {"index": 2, "label": "", "Name": "Ополченец", "Life": 12, "Attack": 5,
-         "CounterAttack": 4, "Defence": 2, "Speed": 2, "Stamina": 10,
-         "Morale": 10, "Abilityes": []},
-        {"index": 3, "label": "", "Name": "Лучник", "Life": 10, "Attack": 3,
-         "RangedAttack": 6, "ShootingRange": 5, "Ammo": 6, "Speed": 2,
-         "Stamina": 10, "Morale": 10,
-         "Abilityes": [{"ref_label": "Dangling", "ref": 99},
-                       {"ref_label": "Empty", "ref": 0}]},
-    ]
-    upgrades = [
-        # a plain scalar row
-        {"index": 10, "label": "", "Name": "Парирование", "Only Once": 1,
-         "Need": [0], "Upg Type": 4, "Quantity": 2},
-        # THE CASE THAT MATTERS: a compound row, parallel lists.
-        {"index": 11, "label": "", "Name": "Младшая нежить", "Only Once": 1,
-         "Need": [0], "Upg Type": [1, 60, 30], "Quantity": [1, 1, 1]},
-    ]
-    abilities = [
-        {"index": 1, "label": "", "Name": "Жизнь", "Number": 1, "Numeric": 1},
-        {"index": 2, "label": "", "Name": "Защита", "Number": 4, "Numeric": 1},
-        {"index": 3, "label": "", "Name": "Иммунитет к яду", "Number": 60},
-        {"index": 4, "label": "", "Name": "Бронебойный удар", "Number": 30},
-    ]
-    bindings = {
-        "1": {"name": "Жизнь", "hook": "STAT_PASSIVE", "handler": "stat_delta",
-              "params": {"stat": "life"}, "uses": 3},
-        "4": {"name": "Защита", "hook": "STAT_PASSIVE", "handler": "stat_delta",
-              "params": {"stat": "defence"}, "uses": 2},
-        "60": {"name": "Иммунитет к яду", "hook": "STATUS_RESIST",
-               "handler": "immunity", "params": {"against": "яд"}, "uses": 1},
-        # deliberately unbound — a unit carrying it must still build
-        "30": {"name": "Бронебойный удар", "hook": "DEFENCE_APPLY",
-               "handler": "", "uses": 4},
-    }
-
-    import tempfile, os as _os, json as _json
-    with tempfile.TemporaryDirectory() as tmp:
-        d = _os.path.join(tmp, "fixture_pack")
-        _os.makedirs(_os.path.join(d, "data"))
-        with open(_os.path.join(d, "bindings.json"), "w", encoding="utf-8") as fh:
-            _json.dump({"pack": "fixture_pack", "abilities": bindings}, fh,
-                       ensure_ascii=False)
-        for name, records in (("unit", units), ("unit_upg", upgrades),
-                              ("ability_num", abilities)):
-            with open(_os.path.join(d, "data", "%s.json" % name), "w",
-                      encoding="utf-8") as fh:
-                _json.dump({"file": "%s.var" % name, "records": records}, fh,
-                           ensure_ascii=False)
-
-        reg = content_mod.AbilityRegistry()
-        handlermod.register_all(reg)
-        db = content_mod.ContentDb.load(
-            "fixture_pack", d, reg,
-            {"unit": "unit.json", "unit_upg": "unit_upg.json",
-             "ability_num": "ability_num.json"})
-        r = rostermod.Roster(db)
-
-        # Keyed by CANONICAL ID. Display names are localization and cannot key
-        # a fixture: NH uses 11 names for more than one record. The name is kept
-        # as a field so the fixture stays readable.
-        built = {}
-        for cid in r.ids():
-            b = r.build(cid)
-            if b is None or b.unit.name == "Пусто":
-                continue
-            built[cid] = {
-                "name": b.unit.name,
-                "content_id": b.content_id,
-                "provenance": b.provenance,
-                "stats": {k: getattr(b.unit, k) for k in
-                          ("life", "life_base", "attack", "counter_attack",
-                           "defence", "ranged_defence", "resist", "speed",
-                           "ranged_attack", "shooting_range", "ammo",
-                           "stamina", "stamina_base", "morale", "morale_base")},
-                "subtypes": sorted(b.unit.subtypes),
-                "modifiers": [{"ability": m.ability, "handler": m.handler,
-                               "hook": int(m.hook), "power": m.power,
-                               "params": m.params, "source": m.source}
-                              for m in b.unit.modifiers],
-                "resolved": [[o, n] for o, n in b.resolved],
-                "unresolved": [{"upgrade_index": u.upgrade_index,
-                                "upgrade_name": u.upgrade_name,
-                                "opcode": u.opcode if u.opcode is not None else -1,
-                                "ability_name": u.ability_name,
-                                "reason": u.reason} for u in b.unresolved],
-                "complete": b.complete,
-            }
-        cov = r.coverage()
-        return {
-            "note": "generated by oracle/make_fixtures.py — do not hand-edit",
-            "pack": "fixture_pack", "bindings": bindings,
-            "tables": {"unit": units, "unit_upg": upgrades,
-                       "ability_num": abilities},
-            "ids": r.ids(), "names": r.names(), "built": built,
-            "coverage": {"units": cov["units"], "complete": cov["complete"],
-                         "partial": cov["partial"],
-                         "blockers": [[list(k), v] for k, v in cov["blockers"]]},
-        }
-
-
 def legacy_rng_fixture() -> dict:
     """Genesis CRT compatibility vectors — docs/LEGACY_RNG.md.
 
@@ -1346,5 +1229,4 @@ if __name__ == "__main__":
     write(os.path.join(dest, "modifier_fixture.json"), modifier_fixture())
     write(os.path.join(dest, "counter_fixture.json"), counter_fixture())
     write(os.path.join(dest, "status_fixture.json"), status_fixture())
-    write(os.path.join(dest, "roster_fixture.json"), roster_fixture())
     write(os.path.join(dest, "aura_fixture.json"), aura_fixture())

@@ -20,6 +20,7 @@ import sys
 import tempfile
 
 import content
+import identity
 from content import AbilityRegistry, ContentDb, ContentPack
 
 FAILS: list[str] = []
@@ -147,6 +148,24 @@ def test_packs_disagree() -> None:
               "opcode 30 dispatches differently per pack — no conditional in the rules")
 
 
+def test_canonical_index_does_not_guess_ambiguous_names() -> None:
+    a = identity.Index("alpha")
+    b = identity.Index("beta")
+    a.add_table("unit", {1: {"Name": "Shared"}, 2: {"Name": "Shared"}})
+    b.add_table("unit", {1: {"Name": "Shared"}})
+    assert a.ids() == ["alpha:unit/1", "alpha:unit/2"]
+    assert b.id_for_name("Shared") == "beta:unit/1"
+    assert a.get("alpha:unit/1") == {"Name": "Shared"}
+    assert a.get("beta:unit/1") is None
+    for lookup in (a.resolve, a.id_for_name):
+        try:
+            lookup("Shared")
+        except identity.AmbiguousName:
+            pass
+        else:
+            raise AssertionError("ambiguous display name was accepted")
+
+
 def test_real_packs() -> None:
     print("\n[7] the generated skeletons")
     reg = registry("stat_delta", "grant_spell", "immunity", "resistance")
@@ -180,6 +199,7 @@ if __name__ == "__main__":
     test_degraded_load()
     test_resolve()
     test_packs_disagree()
+    test_canonical_index_does_not_guess_ambiguous_names()
     test_real_packs()
     print("\n%s" % ("ALL PASS" if not FAILS else "%d FAILURES: %s"
                     % (len(FAILS), ", ".join(FAILS))))

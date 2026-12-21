@@ -63,3 +63,16 @@ inspection or reproduction, not live instructions. The pre-pruning tree is
   `docs/codex/HARNESS_PILOT.md`.
 - Retired historical capture scripts and empty test stubs: pre-pruning tree.
   Historical reports retain their original commands and filenames.
+- CX-039/CX-040 frozen-control differentials and benchmarks:
+  `748a189ef49f33b120260cd5f34ea77291905dae`, paths
+  `tools/cx039_differential.py`, `tools/cx039_benchmark.py`,
+  `tools/cx040_differential.py`, `tools/cx040_diff_driver.gd`,
+  `tools/cx040_corrections.gd`, `tools/cx040_benchmark.py`,
+  `tools/cx040_bench.gd`. The current failure gate remains separate.
+- Python binding and roster retirement: `c9691e0bbd587da33a3d31fca3b6d61c6c48b9d9`
+  contains `oracle/bind_blockers.py`, `oracle/roster.py`,
+  `oracle/test_roster.py`, the prior pack adapter and roster generator.
+  `tests/fixtures/roster_fixture.json` remains byte-identical to that revision;
+  SHA-256 `a460529afdd9dc4c480e2d31ed41ebf090afe1aaf1266fcb6f4b2200173ea0e1`.
+  Reproduce the frozen artifact in an isolated historical checkout, not from
+  current production. The other thirteen JSON fixtures remain live-generated.
