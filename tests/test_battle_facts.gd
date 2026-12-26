@@ -68,7 +68,14 @@ func _init() -> void:
 	var battle := Scenario.new(_spec("attack", 60))
 	_check(battle.enable_battle_facts(), "enabled")
 	battle.run()
+	var report: Dictionary = battle.battle_facts()
+	var alpha_melee: int = int((report["participants"] as Dictionary)["alpha"]["melee_damage"])
 	battle.units.alpha.life -= 1
-	_check(not battle.battle_facts().ok, "unaccounted damage refused")
+	# Detached projection mutation must never corrupt native accounting: the
+	# facts stay authoritative and unchanged (owner decision 3).
+	var detached: Dictionary = battle.battle_facts()
+	_check(bool(detached["ok"])
+		and int((detached["participants"] as Dictionary)["alpha"]["melee_damage"]) == alpha_melee,
+		"detached projection mutation leaves native accounting unchanged")
 	print("battle facts failures: ", failures)
 	quit(int(failures > 0))

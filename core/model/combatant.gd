@@ -73,15 +73,6 @@ func definition_snapshot() -> Dictionary:
 	return snapshot
 
 
-func restore_definition(snapshot: Dictionary) -> void:
-	for field_name in DEFINITION_FIELDS:
-		if not snapshot.has(field_name):
-			continue
-		var value: Variant = snapshot[field_name]
-		set(field_name, value.duplicate(true) \
-			if typeof(value) in [TYPE_ARRAY, TYPE_DICTIONARY] else value)
-
-
 ## Display text for logs and traces. The name alone, unless an explicit instance
 ## id was given — two units of one type share a name, so a line naming only
 ## «Мечник» would be ambiguous about which acted.
@@ -200,11 +191,13 @@ var once_per_round: Dictionary:
 		_native.replace_limiter_view(value)
 
 ## Innate/content modifiers. Timed effects contribute additional modifiers
-## through `statuses`; both sources are combined by Damage.effective_modifiers.
+## through `statuses`; both sources are combined in Rust.
 var modifiers: Array = []
 
 ## Timed effects. They contribute Modifiers through the same pipeline as
 ## everything else, so a status never computes a number itself.
+## Bound directly to the owned battle for tactical UI queries.
+var restriction_query: Callable
 var statuses: Array[Status] = []
 
 ## A flag is DERIVED, not stored.
@@ -236,18 +229,6 @@ func has_flag(f: StringName) -> bool:
 	return false
 
 
-## Numeric modifier membership from the unit and active statuses. Environment
-## providers remain battle-contextual and are added by Damage.has_effective_modifier.
-func has_modifier_id(ability: int) -> bool:
-	for m in modifiers:
-		if int(m.ability) == ability:
-			return true
-	for effect in statuses:
-		for m in effect.modifiers:
-			if int(m.ability) == ability:
-				return true
-	return false
-
 func has_modifier_semantic(query: ModifierSemantic.Query) -> bool:
 	for m in modifiers:
 		if (m as Modifier).has_semantic(query):
@@ -260,21 +241,14 @@ func has_modifier_semantic(query: ModifierSemantic.Query) -> bool:
 
 
 
-## Every flag from every source. For display and for the AI.
+var flag_query: Callable
+
 func all_flags() -> Array:
-	var out: Dictionary = {}
-	for f in flags:
-		out[f] = true
-	for m in modifiers:
-		if m.handler == &"grant_flag" and String(m.params.get("flag", "")) != "":
-			out[StringName(String(m.params["flag"]))] = true
-	for effect in statuses:
-		for m in effect.modifiers:
-			if m.handler == &"grant_flag" and String(m.params.get("flag", "")) != "":
-				out[StringName(String(m.params["flag"]))] = true
-	var keys: Array = out.keys()
-	keys.sort()
-	return keys
+	var out: Array = []
+	if flag_query.is_valid():
+		for flag in flag_query.call(instance_id):
+			out.append(StringName(flag))
+	return out
 
 func set_flag(f: StringName) -> void:
 	flags[f] = true
@@ -284,20 +258,3 @@ func has_subtype(s: StringName) -> bool:
 
 func add_subtype(s: StringName) -> void:
 	subtypes[s] = true
-
-func moved_this_round() -> bool:
-	return steps_this_round > 0
-
-func base_attack_for(kind: AttackKind) -> int:
-	match kind:
-		AttackKind.MELEE: return attack
-		AttackKind.COUNTER: return counter_attack
-		AttackKind.RANGED: return ranged_attack
-	return 0
-
-func base_defence_for(kind: AttackKind) -> int:
-	return ranged_defence if kind == AttackKind.RANGED else defence
-
-func reset_round() -> void:
-	steps_this_round = 0
-	action_spent = false

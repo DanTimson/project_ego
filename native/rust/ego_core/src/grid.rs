@@ -19,6 +19,7 @@ struct Search {
     found: bool,
 }
 
+#[derive(Clone, Debug)]
 pub struct Grid {
     tiles: Vec<Tile>,
     index: HashMap<Hex, usize>,

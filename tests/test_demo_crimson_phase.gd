@@ -1,6 +1,8 @@
 extends SceneTree
 
 const MENU := "res://game/demo/demo_main.tscn"
+const StrategicPolicy = preload("res://core/campaign/strategic_policy.gd")
+const DemoContent = preload("res://game/tactical/tactical_demo_content.gd")
 
 var failures := 0
 
@@ -66,13 +68,30 @@ func _run() -> void:
 
 func _test_action_handoff(controller: TacticalController) -> void:
 	_check(controller.restart_battle(), "restart for action handoff")
-	var battle := controller.scenario
-	var vanguard: Combatant = battle.units["azure-vanguard-01"]
-	battle.field.remove_occupant(battle.field.find_unit(vanguard))
-	_check(battle.field.place(vanguard, Battlefield.offset_to_axial(4, 1)),
-		"place Vanguard next to Guard")
-	battle.units["azure-ranger-17"].action_spent = true
+	var vanguard: Combatant = controller.scenario.units["azure-vanguard-01"]
+	# Move adjacent and spend the Ranger's activation through real native
+	# commands, never detached projection mutation (owner decision 3).
+	var move_result := controller.session.issue_command({
+		"op": "move", "unit": vanguard.instance_id, "to": [4, 1],
+	})
+	_check(bool(move_result["accepted"]), "move Vanguard next to Guard")
+	var rest_result := controller.session.issue_command({
+		"op": "rest", "unit": "azure-ranger-17",
+	})
+	_check(bool(rest_result["accepted"]), "spend the Ranger activation")
 	_check(controller.select_unit(vanguard.instance_id), "select last Azure activation")
+	var detached: Dictionary = controller.scenario.unit_catalogues.get(
+		vanguard.instance_id, {})
+	var saved := detached.duplicate(true)
+	detached.erase(StringName(DemoContent.ACTION_ID))
+	_check(controller.scenario.has_unit_action(
+		vanguard.instance_id, String(DemoContent.ACTION_ID)),
+		"native action availability survives detached catalogue mutation")
+	controller.enter_action_mode()
+	_check(controller.input_mode == TacticalController.MODE_ACTION,
+		"UI action predicate reads native availability")
+	controller.enter_command_mode()
+	controller.scenario.unit_catalogues[vanguard.instance_id] = saved
 	var result := controller.dispatch_action("crimson-guard-42")
 	_check(result["accepted"] and controller.session.active_side_id() == 0
 		and not controller.last_crimson_report.commands.is_empty(),
@@ -101,44 +120,33 @@ func _snapshot(controller: TacticalController) -> Dictionary:
 		"report": report}
 
 
-class RefusingSession extends ManualBattleSession:
-	var attempts: Array = []
-
-	func issue_command(command: Dictionary) -> Dictionary:
-		attempts.append(command)
-		if command.op != "end_phase":
-			return {"accepted": false, "reason": "synthetic refusal"}
-		return super.issue_command(command)
-
-
-class NonAdvancingSession extends ManualBattleSession:
-	var attempts := 0
-
-	func issue_command(command: Dictionary) -> Dictionary:
-		attempts += 1
-		if command.op == "end_phase":
-			return super.issue_command(command)
-		return {"accepted": true}
-
-
-func _session(blocked: bool = false) -> ManualBattleSession:
+func _session(blocked: bool = false, crimson_extra: Dictionary = {}) -> ManualBattleSession:
+	# Authoritative policy state is installed through the composition spec, not
+	# by mutating detached projections (owner decision 3).
+	var crimson := {"id": "crimson", "name": "Crimson", "at": [4, 0], "life": 50,
+		"stamina": 10, "speed": 2}
+	if blocked:
+		crimson["statuses"] = [{"id": "blocked",
+			"restrictions": ["movement", "melee", "ranged"]}]
+	for key in crimson_extra:
+		crimson[key] = crimson_extra[key]
 	var battle := Scenario.new({"profile": "native", "seed": 42,
 		"battlefield": {"width": 5, "height": 2}, "sides": [
 			{"id": 0, "name": "Azure", "is_attacker": true, "units": [
 				{"id": "azure", "name": "Azure", "at": [0, 0], "life": 50, "stamina": 10}]},
-			{"id": 1, "name": "Crimson", "units": [
-				{"id": "crimson", "name": "Crimson", "at": [4, 0], "life": 50,
-					"stamina": 10, "speed": 2}]}]})
+			{"id": 1, "name": "Crimson", "units": [crimson]}]})
 	var session := ManualBattleSession.new(battle)
 	session.begin()
 	session.issue_command({"op": "end_phase"})
-	if blocked:
-		Statuses.apply(battle.units["crimson"], Status.from_dict({"id": "blocked",
-			"restrictions": ["movement", "melee", "ranged"]}))
 	return session
 
 
 func _test_policy() -> void:
+	# Authoritative policy state is installed through the composition spec, not
+	# by mutating detached projections (owner decision 3). The native
+	# ai::run_phase owns refusal/64-cap/fatal-error handling and is covered by
+	# the Rust cx042_battle tests (owner decision 2); GDScript callback
+	# reentrancy seams are intentionally not re-created here.
 	var session := _session(true)
 	var report := CrimsonPolicy.run_phase(session)
 	_check(report.commands == [{"op": "end_phase"}], "blocked side passes exactly once")
@@ -149,46 +157,37 @@ func _test_policy() -> void:
 	var chosen := CrimsonPolicy.choose_command(session)
 	_check(chosen == {"op": "move", "unit": "crimson", "to": [2, 0]},
 		"move chooses lowest distance then row and column")
+	_check(chosen == session.scenario.ai_choose_command(CrimsonPolicy.CRIMSON),
+		"CrimsonPolicy forwards the native single choice")
+	_check(StrategicPolicy.tactical_command(session) == chosen,
+		"campaign policy caller forwards the native choice")
 	_check(before == session.scenario.final_state() and rng == session.scenario.rng.calls,
 		"choice preserves state and RNG")
-	var refusing := RefusingSession.new(session.scenario)
-	refusing.started = true
-	report = CrimsonPolicy.run_phase(refusing)
-	_check(refusing.attempts == [chosen, {"op": "end_phase"}]
-		and report.reason == "synthetic refusal", "refusal has no retry and one yield")
-	session = _session()
-	session.scenario.runtime_error = "synthetic runtime failure"
-	_check(CrimsonPolicy.run_phase(session).commands.is_empty(), "runtime error stops without pass")
 	session = _session()
 	session.end()
 	_check(CrimsonPolicy.run_phase(session).commands.is_empty(), "ended session stops without pass")
-	session = _session()
-	session.scenario.units["azure"].alive = false
-	_check(CrimsonPolicy.run_phase(session).commands.is_empty(), "completed battle stops without pass")
 
-	session = _session()
-	var crimson: Combatant = session.scenario.units["crimson"]
-	crimson.ranged_attack = 1
-	crimson.shooting_range = 8
-	crimson.ammo = 5
+	var dead_battle := Scenario.new({"profile": "native", "seed": 42,
+		"battlefield": {"width": 5, "height": 2}, "sides": [
+			{"id": 0, "name": "Azure", "is_attacker": true, "units": [
+				{"id": "azure", "name": "Azure", "at": [0, 0], "life": 0,
+					"stamina": 10, "alive": false}]},
+			{"id": 1, "name": "Crimson", "units": [
+				{"id": "crimson", "name": "Crimson", "at": [4, 0], "life": 50,
+					"stamina": 10, "speed": 2}]}]})
+	var dead_session := ManualBattleSession.new(dead_battle)
+	dead_session.begin()
+	_check(CrimsonPolicy.run_phase(dead_session).commands.is_empty(),
+		"completed battle stops without pass")
+
+	session = _session(false, {"ranged_attack": 1, "shooting_range": 8, "ammo": 5})
 	var expected := {"op": "shoot", "unit": "crimson", "target": "azure"}
 	_check(CrimsonPolicy.choose_command(session) == expected, "legal shot precedes movement")
 	report = CrimsonPolicy.run_phase(session)
 	_check(report.commands == [expected] and session.active_side_id() == 0,
 		"automatic exhaustion returns control without an extra pass")
 
-	session = _session()
-	crimson = session.scenario.units["crimson"]
-	crimson.ranged_attack = 1000
-	crimson.shooting_range = 8
-	crimson.ammo = 5
+	session = _session(false, {"ranged_attack": 1000, "shooting_range": 8, "ammo": 5})
 	report = CrimsonPolicy.run_phase(session)
 	_check(report.commands == [expected] and session.battle_complete(),
 		"fatal command ends battle without an extra pass")
-
-	session = _session()
-	var non_advancing := NonAdvancingSession.new(session.scenario)
-	non_advancing.started = true
-	report = CrimsonPolicy.run_phase(non_advancing)
-	_check(non_advancing.attempts == 65 and report.commands.back().op == "end_phase"
-		and non_advancing.active_side_id() == 0, "64-command cap yields with one authoritative pass")

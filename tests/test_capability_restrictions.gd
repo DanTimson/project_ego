@@ -5,17 +5,6 @@ extends SceneTree
 var failures := 0
 
 
-class CountingRng extends Rng:
-	var roll_calls := 0
-
-	func _init() -> void:
-		super(0)
-
-	func roll(x: int, _stream: StringName = &"combat") -> int:
-		roll_calls += 1
-		return maxi(0, x - 1)
-
-
 func _check(ok: bool, what: String, detail: String = "") -> void:
 	print("  %s  %s%s" % ["PASS" if ok else "FAIL", what,
 		(" — " + detail) if detail != "" else ""])
@@ -44,30 +33,35 @@ func _action(action_id: String, magnitude: int = 4) -> Dictionary:
 		"damage_scale": 0.0, "excluded_targets": ["Бестелесный"]}
 
 
-func _battle(rng: Variant = null) -> Scenario:
+func _restriction_status(capability: int, identity: String = "") -> Dictionary:
+	var capability_name := Status.capability_name(capability)
+	return {
+		"id": identity if identity != "" else ("block-" + capability_name),
+		"name": "Synthetic %s block" % capability_name,
+		"duration": 3, "hostile": true,
+		"restrictions": [capability_name],
+	}
+
+
+func _battle(actor_restrictions: Array = []) -> Scenario:
+	var actor: Dictionary = _fighter("actor", [0, 0])
+	if not actor_restrictions.is_empty():
+		var statuses: Array = []
+		for capability in actor_restrictions:
+			statuses.append(_restriction_status(int(capability)))
+		actor["statuses"] = statuses
 	var spec := {
 		"name": "cx015", "profile": "native", "seed": 5,
 		"battlefield": {"width": 4, "height": 3},
 		"actions": [_action("crushing_blow"), _action("shield_bash")],
 		"sides": [
 			{"id": 0, "is_attacker": true, "leader_initiative": 1,
-				"units": [_fighter("actor", [0, 0])]},
+				"units": [actor]},
 			{"id": 1, "leader_initiative": 0,
 				"units": [_fighter("target", [1, 0])]},
 		], "commands": [],
 	}
-	return Scenario.new(spec, rng)
-
-
-func _restrict(unit: Combatant, capability: int, identity: String = "block") -> Status:
-	var effect := Status.new()
-	effect.id = StringName(identity)
-	effect.name = "Synthetic %s block" % Status.capability_name(capability)
-	effect.duration = 3
-	effect.hostile = true
-	effect.restrictions.append(capability)
-	Statuses.apply(unit, effect)
-	return effect
+	return Scenario.new(spec)
 
 
 func _snapshot(sc: Scenario) -> Array:
@@ -86,11 +80,11 @@ func _snapshot(sc: Scenario) -> Array:
 		target.alive, target.life, target.stamina, target.ammo, target.action_spent,
 		target.movement_remaining, target.steps_this_round, target.forced_rest,
 		target.resting, target.damage_received.duplicate(), sc.unit_position_offset(target),
-		status_state, target_status_state,
+		status_state, target_status_state, sc.rng.calls.duplicate(true),
 	]
 
 
-func _declarative_battle() -> Scenario:
+func _declarative_battle(actor_restrictions: Array = []) -> Scenario:
 	var actor_definition := _fighter("Actor", [0, 0])
 	var target_definition := _fighter("Target", [0, 0])
 	actor_definition.erase("at")
@@ -107,18 +101,24 @@ func _declarative_battle() -> Scenario:
 			"target": "enemy_melee", "recipe": recipe}],
 		"grants": {"alpha:unit/1": [{"source_id": 700}]},
 	})
+	var actor_unit := {"id": "actor", "def": "alpha:unit/1", "at": [0, 0]}
 	var spec := {
 		"name": "cx015 declarative", "profile": "native", "seed": 5,
 		"content": {"pack": "alpha", "version": "v1"},
 		"battlefield": {"width": 3, "height": 2},
 		"sides": [
-			{"id": 0, "units": [{"id": "actor", "def": "alpha:unit/1",
-				"at": [0, 0]}]},
-			{"id": 1, "units": [{"id": "target", "def": "alpha:unit/2",
+			{"id": 0, "is_attacker": true, "leader_initiative": 1,
+				"units": [actor_unit]},
+			{"id": 1, "leader_initiative": 0,
+				"units": [{"id": "target", "def": "alpha:unit/2",
 				"at": [1, 0]}]},
 		], "commands": [],
 	}
-	return Scenario.new(spec, null, provider)
+	var sc := Scenario.new(spec, null, provider)
+	for capability in actor_restrictions:
+		var status := Status.from_dict(_restriction_status(capability))
+		_check(sc.setup_opening_restriction("actor", status) == "", "install restriction")
+	return sc
 
 
 func _has_property(value: Object, property_name: StringName) -> bool:
@@ -134,20 +134,19 @@ func _test_independence_matrix() -> void:
 		Status.Capability.RANGED, Status.Capability.CASTING,
 		Status.Capability.ACTIVATED_ACTION]
 	for blocked in capabilities:
-		var unit := Combatant.new()
-		unit.name = "unit"
-		_restrict(unit, blocked, Status.capability_name(blocked))
+		var battle := _battle([blocked])
+		var unit: Combatant = battle.units.actor
 		for queried in capabilities:
-			var result := Statuses.can_perform(unit, queried)
+			var reason := Statuses.restriction_reason(unit, queried)
 			var expected_allowed: bool = queried != blocked
-			_check(bool(result[0]) == expected_allowed,
+			_check(reason.is_empty() == expected_allowed,
 				"%s restriction leaves %s %s" % [Status.capability_name(blocked),
 					Status.capability_name(queried), "allowed" if expected_allowed else "blocked"])
 			if not expected_allowed:
-				_check(String(result[1]) == "Synthetic %s block" % Status.capability_name(blocked),
+				_check(reason.ends_with("Synthetic %s block" % Status.capability_name(blocked)),
 					"blocking status is diagnostic")
-	var unknown := Statuses.can_perform(Combatant.new(), 999)
-	_check(not bool(unknown[0]) and String(unknown[1]) == "unknown capability",
+	var unknown := Statuses.restriction_reason(_battle().units.actor, 999)
+	_check("unknown capability" in unknown,
 		"unknown typed query fails closed")
 
 
@@ -160,38 +159,22 @@ func _test_composition_and_lifecycle() -> void:
 		"movement", "melee", "ranged", "casting", "activated_action", "melee"])
 	_check(bool(parsed["ok"]) and parsed["restrictions"].size() == 5,
 		"duplicate declarations are idempotent")
-	var unit := Combatant.new()
+	var sc := _battle()
 	var all_status := Status.from_dict({"id": "all", "restrictions": [
 		"movement", "melee", "ranged", "casting", "activated_action", "melee"]})
-	Statuses.apply(unit, all_status)
+	_check(sc.setup_opening_restriction("actor", all_status) == "", "install all")
 	_check(capabilities.all(func(capability):
-		return not bool(Statuses.can_perform(unit, capability)[0])),
+		return not Statuses.restriction_reason(sc.units.actor, capability).is_empty()),
 		"one status composes a full disable")
 	_check(all_status.to_dict()["restrictions"] == [
 		"movement", "melee", "ranged", "casting", "activated_action"],
 		"serialization preserves normalized restrictions")
 
-	var split := Combatant.new()
-	for capability in capabilities:
-		_restrict(split, capability, Status.capability_name(capability))
-	_restrict(split, Status.Capability.MELEE, "melee-second")
+	var split := _battle(capabilities)
 	_check(capabilities.all(func(capability):
-		return not bool(Statuses.can_perform(split, capability)[0])),
+		return not Statuses.restriction_reason(split.units.actor, capability).is_empty()),
 		"split statuses union to the same full disable")
-	Statuses.remove(split, &"melee")
-	_check(not bool(Statuses.can_perform(split, Status.Capability.MELEE)[0]),
-		"one of two melee contributors keeps blocking")
-	Statuses.remove(split, &"melee-second")
-	_check(bool(Statuses.can_perform(split, Status.Capability.MELEE)[0])
-		and not bool(Statuses.can_perform(split, Status.Capability.RANGED)[0]),
-		"removal restores only unblocked capabilities")
-
-	var expiring := Combatant.new()
-	var temporary := _restrict(expiring, Status.Capability.RANGED, "temporary")
-	temporary.duration = 1
-	Statuses.reduce_duration(expiring, 1)
-	_check(bool(Statuses.can_perform(expiring, Status.Capability.RANGED)[0]),
-		"existing explicit duration removal leaves no stale restriction")
+	# Explicit removal and duration reduction: cx042_battle::restriction_contributors.
 
 
 func _test_model_boundary_and_generic_removal() -> void:
@@ -219,10 +202,10 @@ func _test_model_boundary_and_generic_removal() -> void:
 
 func _test_integrated_refusals() -> void:
 	print("\n[D] integrated mutation-free refusal and precedence")
-	var spent := Combatant.new()
+	var battle := _battle([Status.Capability.MOVEMENT])
+	var spent: Combatant = battle.units.actor
 	spent.action_spent = true
 	spent.movement_remaining = 0
-	_restrict(spent, Status.Capability.MOVEMENT)
 	_check(ActionPoints.can_move(spent) == ActionPoints.Refusal.ACTION_SPENT,
 		"action-spent keeps precedence over movement restriction")
 	spent.action_spent = false
@@ -237,24 +220,24 @@ func _test_integrated_refusals() -> void:
 		[Status.Capability.ACTIVATED_ACTION, "shield_bash"],
 	]
 	for case in cases:
-		var rng := CountingRng.new()
-		var sc := _battle(rng)
+		var sc := _battle([int(case[0])])
+		sc.begin_battle()
 		var actor: Combatant = sc.units["actor"]
 		var target: Combatant = sc.units["target"]
-		_restrict(actor, int(case[0]))
 		var before := _snapshot(sc)
+		var result: Dictionary
 		match String(case[1]):
 			"move":
-				sc.cmd_move(actor, 0, 1)
+				result = sc.cmd_move(actor, 0, 1)
 			"attack":
-				sc.cmd_attack(actor, target)
+				result = sc.cmd_attack(actor, target)
 			"shoot":
-				sc.cmd_shoot(actor, target)
+				result = sc.cmd_shoot(actor, target)
 			_:
-				sc.cmd_action(actor, String(case[1]), target)
-		_check(_snapshot(sc) == before and rng.roll_calls == 0,
-			"%s refusal precedes payment/RNG/damage/terminality" % case[1], str(sc.log))
-		_check(Status.capability_name(int(case[0])) in sc.log[-1],
+				result = sc.cmd_action(actor, String(case[1]), target)
+		_check(_snapshot(sc) == before,
+			"%s refusal precedes payment/RNG/damage/terminality" % case[1], str(result))
+		_check(Status.capability_name(int(case[0])) in String(result["reason"]),
 			"%s refusal identifies capability" % case[1])
 
 	# query_command is the authoritative presentation gate and must be equally inert.
@@ -270,16 +253,13 @@ func _test_integrated_refusals() -> void:
 				"target": "target"}],
 	]
 	for query_case in query_cases:
-		var query_rng := CountingRng.new()
-		var manual := _battle(query_rng)
-		RoundLoop.begin_battle(manual.state)
-		var query_actor: Combatant = manual.units["actor"]
-		_restrict(query_actor, int(query_case[0]))
+		var manual := _battle([int(query_case[0])])
+		manual.begin_battle()
 		var query_before := _snapshot(manual)
-		var query := manual.query_command(query_case[1])
 		var capability_name := Status.capability_name(int(query_case[0]))
+		var query := manual.query_command(query_case[1])
 		_check(not bool(query["accepted"]) and capability_name in query["reason"]
-			and _snapshot(manual) == query_before and query_rng.roll_calls == 0,
+			and _snapshot(manual) == query_before,
 			"manual %s query refuses without mutation or RNG" % capability_name,
 			str(query))
 		var execution := manual.execute_command(query_case[1])
@@ -291,41 +271,41 @@ func _test_integrated_refusals() -> void:
 
 func _test_command_independence() -> void:
 	print("\n[A/E] command and activated-action boundary independence")
-	var movement_only := _battle(CountingRng.new())
-	_restrict(movement_only.units["actor"], Status.Capability.MOVEMENT)
+	var movement_only := _battle([Status.Capability.MOVEMENT])
+	movement_only.begin_battle()
 	movement_only.cmd_attack(movement_only.units["actor"], movement_only.units["target"])
 	_check(movement_only.units["target"].life < 40,
 		"movement restriction leaves ordinary melee allowed")
 
-	var melee_only := _battle(CountingRng.new())
-	_restrict(melee_only.units["actor"], Status.Capability.MELEE)
+	var melee_only := _battle([Status.Capability.MELEE])
+	melee_only.begin_battle()
 	melee_only.cmd_action(melee_only.units["actor"], "crushing_blow", melee_only.units["target"])
 	_check(melee_only.units["target"].life < 40,
 		"melee restriction leaves Crushing Blow allowed")
 
-	var activated_only := _battle(CountingRng.new())
-	_restrict(activated_only.units["actor"], Status.Capability.ACTIVATED_ACTION)
+	var activated_only := _battle([Status.Capability.ACTIVATED_ACTION])
+	activated_only.begin_battle()
 	activated_only.cmd_attack(activated_only.units["actor"], activated_only.units["target"])
 	_check(activated_only.units["target"].life < 40,
 		"activated-action restriction leaves ordinary melee allowed")
 
-	var ranged_only := _battle(CountingRng.new())
-	_restrict(ranged_only.units["actor"], Status.Capability.RANGED)
+	var ranged_only := _battle([Status.Capability.RANGED])
+	ranged_only.begin_battle()
 	ranged_only.cmd_move(ranged_only.units["actor"], 0, 1)
 	_check(ranged_only.unit_position_offset(ranged_only.units["actor"]) == Vector2i(0, 1),
 		"ranged restriction leaves movement allowed")
 
-	var declarative_blocked := _declarative_battle()
-	_restrict(declarative_blocked.units["actor"], Status.Capability.ACTIVATED_ACTION)
+	var declarative_blocked := _declarative_battle([Status.Capability.ACTIVATED_ACTION])
+	declarative_blocked.begin_battle()
 	var before := _snapshot(declarative_blocked)
-	declarative_blocked.cmd_action(declarative_blocked.units["actor"],
+	var blocked_result := declarative_blocked.cmd_action(declarative_blocked.units["actor"],
 		"alpha:action/700", declarative_blocked.units["target"])
 	_check(_snapshot(declarative_blocked) == before
-		and "activated_action restricted" in declarative_blocked.log[-1],
+		and "activated_action restricted" in String(blocked_result["reason"]),
 		"activated restriction blocks declarative pack action before execution")
 
-	var declarative_melee := _declarative_battle()
-	_restrict(declarative_melee.units["actor"], Status.Capability.MELEE)
+	var declarative_melee := _declarative_battle([Status.Capability.MELEE])
+	declarative_melee.begin_battle()
 	declarative_melee.cmd_action(declarative_melee.units["actor"],
 		"alpha:action/700", declarative_melee.units["target"])
 	_check(declarative_melee.units["target"].life < 40

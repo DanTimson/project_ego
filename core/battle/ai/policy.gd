@@ -8,75 +8,56 @@ const COMMAND_LIMIT := 64
 
 static func _live(session: ManualBattleSession, round_number: int,
 		side_id: int = CRIMSON) -> bool:
-	return session.started and session.scenario.runtime_error == "" \
+	if session == null or session.scenario == null or not session.started:
+		return false
+	return session.scenario.runtime_error == "" \
 		and not session.battle_complete() and session.active_side_id() == side_id \
 		and session.scenario.state.round_number == round_number
 
 
-static func _by_id(a: Combatant, b: Combatant) -> bool:
-	return a.instance_id < b.instance_id
-
-
-static func _nearest(session: ManualBattleSession, cell: Vector2i, side_id: int) -> int:
-	var distance := 2147483647
-	for enemy in session.living_units():
-		if session.scenario.side_of(enemy).id != side_id:
-			distance = mini(distance, Battlefield.distance(
-				Battlefield.offset_to_axial(cell.x, cell.y),
-				session.scenario.field.find_unit(enemy)))
-	return distance
-
-
 static func choose_command(session: ManualBattleSession, side_id: int = CRIMSON) -> Dictionary:
-	if not _live(session, session.scenario.state.round_number, side_id):
+	if session == null or session.scenario == null:
 		return {}
-	var units := session.selectable_units()
-	units.sort_custom(_by_id)
-	for unit in units:
-		for op in ["shoot", "attack"]:
-			var targets := session.legal_ranged_targets(unit) if op == "shoot" \
-				else session.legal_melee_targets(unit)
-			targets.sort_custom(_by_id)
-			if not targets.is_empty():
-				return {"op": op, "unit": unit.instance_id,
-					"target": targets[0].instance_id}
-		var best_distance := _nearest(session, session.unit_position(unit), side_id)
-		var best := Vector2i(-1, -1)
-		# reachable_cells is row/column ordered; equal distances retain that order.
-		for cell in session.reachable_cells(unit):
-			var distance := _nearest(session, cell, side_id)
-			if distance < best_distance:
-				best_distance = distance
-				best = cell
-		if best.x >= 0:
-			return {"op": "move", "unit": unit.instance_id, "to": [best.x, best.y]}
-	return {}
+	var round_number: int = session.scenario.round_number()
+	if not _live(session, round_number, side_id):
+		return {}
+	return session.scenario.ai_choose_command(side_id)
 
 
 static func run_phase(session: ManualBattleSession) -> Dictionary:
-	var report := {"commands": [], "results": [], "reason": ""}
-	var round_number := session.scenario.state.round_number
-	for index in COMMAND_LIMIT:
-		if not _live(session, round_number):
-			return report
-		var command := choose_command(session)
-		if command.is_empty():
-			break
-		var result := session.issue_command(command)
-		report.commands.append(command)
-		report.results.append(result)
-		if bool(result.get("errored", false)):
-			report.reason = String(result.get("runtime_error", "Battle runtime error."))
-			return report
-		if not bool(result["accepted"]):
-			report.reason = String(result["reason"])
-			break
-	if _live(session, round_number):
-		var command := {"op": "end_phase"}
-		var result := session.issue_command(command)
-		report.commands.append(command)
-		report.results.append(result)
-		if not bool(result["accepted"]) or bool(result.get("errored", false)):
-			report.reason = String(result.get("runtime_error", "")) \
-				if bool(result.get("errored", false)) else String(result["reason"])
-	return report
+	if session == null or session.scenario == null or not session.started:
+		return {"commands": [], "results": [], "reason": ""}
+	# The tactical decision-maker is native; the GDScript policy is a thin
+	# adapter over the authoritative native phase runner. Accepted native
+	# commands are mirrored into the session's command history so checkpoint
+	# replay stays byte-identical (the AI phase is part of the tactical
+	# transcript, not a hidden native side effect).
+	var report: Dictionary = session.scenario.ai_run_phase()
+	var results: Array = report.get("results", [])
+	var commands: Array = (report.get("commands", []) as Array).duplicate(true)
+	for index in commands.size():
+		if index < results.size() and bool((results[index] as Dictionary).get("accepted", false)):
+			session.command_history.append((commands[index] as Dictionary).duplicate(true))
+	var converted: Array = []
+	for result in results:
+		var d: Dictionary = result
+		converted.append(_result_view(d, session.scenario))
+	return {"commands": commands, "results": converted,
+		"reason": String(report.get("reason", ""))}
+
+
+static func _result_view(d: Dictionary, scenario: Scenario) -> Dictionary:
+	var events: Array = (d.get("events", []) as Array).duplicate(true)
+	return {
+		"accepted": bool(d.get("accepted", false)),
+		"command": String(d.get("command", "")),
+		"reason": String(d.get("reason", "")),
+		"state_changed": bool(d.get("state_changed", false)),
+		"errored": bool(d.get("errored", false)),
+		"runtime_error": String(d.get("runtime_error", "")),
+		"events": events,
+		"observations": scenario._observations_from_native(d.get("observations", [])),
+		"ok": bool(d.get("accepted", false)),
+		"message": " | ".join(events),
+		"log": events,
+	}

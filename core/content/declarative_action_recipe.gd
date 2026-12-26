@@ -1,7 +1,7 @@
 class_name DeclarativeActionRecipe
 extends RefCounted
 
-## Composition-time validator and fresh-plan compiler for the CX-014 v1 safe
+## Composition-time validator for the CX-014 v1 safe
 ## declarative subset. This is data parsing, not a gameplay executor or legacy
 ## opcode interpreter.
 
@@ -130,30 +130,3 @@ static func uses_action_magnitude(recipe: Dictionary) -> bool:
 		if operation.get("kind") == "resource_delta" 				and operation.get("amount_kind") == "negative_action_magnitude":
 			return true
 	return false
-
-
-static func compile(recipe: Dictionary, action_magnitude: int) -> Dictionary:
-	## The normalized recipe is copied on Action access. Build all operations in
-	## local storage before exposing a plan, so compilation cannot be partial.
-	var operations: Array = []
-	for recipe_operation in recipe.get("operations", []):
-		if recipe_operation.get("kind") == "attack":
-			operations.append(ActionExecutionPlan.AttackOp.new(
-				ActionExecutionPlan.AttackMode.MELEE,
-				int(recipe_operation["numerator"]),
-				int(recipe_operation["denominator"])))
-		elif recipe_operation.get("kind") == "resource_delta":
-			var amount := int(recipe_operation.get("amount", 0))
-			if recipe_operation.get("amount_kind") == "negative_action_magnitude":
-				amount = -action_magnitude
-			if amount > 0:
-				return {"ok": false,
-					"error": "resolved declarative stamina delta would be positive"}
-			operations.append(ActionExecutionPlan.ResourceDeltaOp.new(
-				ActionExecutionPlan.OperationTarget.SELECTED_ENEMY,
-				ActionExecutionPlan.ResourceKind.STAMINA, amount))
-		else:
-			return {"ok": false, "error": "invalid normalized recipe operation"}
-	if operations.is_empty():
-		return {"ok": false, "error": "invalid empty normalized recipe"}
-	return {"ok": true, "plan": ActionExecutionPlan.new(operations), "error": ""}

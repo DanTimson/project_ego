@@ -162,7 +162,7 @@ func to_dict() -> Dictionary:
 		if not modifier.semantics.is_empty():
 			serialized["semantics"] = modifier.semantic_names()
 		serialized_modifiers.append(serialized)
-	var serialized_tags: Array[String] = []
+	var serialized_tags: Array = []
 	for tag in tags:
 		serialized_tags.append(String(tag))
 	var out := {

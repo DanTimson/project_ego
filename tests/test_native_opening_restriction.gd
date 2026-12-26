@@ -41,7 +41,7 @@ func _effect() -> Status:
 		"restrictions": ["ranged"]})
 
 
-func _battle(profile: String = "native") -> Scenario:
+func _battle(profile: String = "native", statuses: Array = []) -> Scenario:
 	return Scenario.new({"profile": profile, "seed": 42,
 		"content_compatibility_override": "genesis",
 		"death_replacement_load_mode": "permissive",
@@ -50,7 +50,7 @@ func _battle(profile: String = "native") -> Scenario:
 				{"id": "first", "name": "First", "at": [0, 0],
 					"life": 20, "stamina": 10, "morale": 10, "speed": 2}]},
 			{"id": 1, "name": "Second", "units": [
-				{"id": "second", "name": "Second", "at": [2, 0],
+				{"id": "second", "name": "Second", "statuses": statuses, "at": [2, 0],
 					"life": 20, "stamina": 10, "morale": 10, "speed": 2}]}]})
 
 
@@ -63,14 +63,12 @@ func _expiry_count(battle: Scenario) -> int:
 
 
 func _test_second_side() -> void:
-	var battle := _battle()
+	var battle := _battle("native", [{"id": "ordinary", "duration": 3}])
 	var unit: Combatant = battle.units["second"]
-	var ordinary := Status.from_dict({"id": "ordinary", "duration": 3})
-	Statuses.apply(unit, ordinary)
-	_check(battle.setup_opening_restriction("second", _effect()) == "", "setup second side")
-	var installed: Status = unit.statuses.back()
+	var installed := _effect()
 	installed.modifiers.append(Modifier.from_dict({"handler": "stat_delta", "power": 5,
 		"params": {"stat": "speed"}}))
+	_check(battle.setup_opening_restriction("second", installed) == "", "setup second side")
 	var session := ManualBattleSession.new(battle)
 	session.begin()
 	_check(unit.movement_remaining == 7, "opening status participates in initial speed refresh")
@@ -78,10 +76,10 @@ func _test_second_side() -> void:
 	session.query_command({"op": "rest", "unit": "first"})
 	_check(before == _snapshot(battle), "query does not expire or mutate")
 	session.issue_command({"op": "end_phase"})
-	_check(unit.statuses.has(installed) and _expiry_count(battle) == 0,
+	_check(not battle.opening_restriction_description(unit).is_empty() and _expiry_count(battle) == 0,
 		"other side's pass preserves restriction")
 	var result := session.issue_command({"op": "rest", "unit": "second"})
-	_check(result["accepted"] and not unit.statuses.has(installed)
+	_check(result["accepted"] and battle.opening_restriction_description(unit).is_empty()
 		and battle.state.round_number == 2 and _expiry_count(battle) == 1,
 		"owning side exhaustion expires once and starts round")
 	var expiry_index := -1
@@ -94,7 +92,8 @@ func _test_second_side() -> void:
 	_check(expiry_index >= 0 and expiry_index < round_index,
 		"expiry event precedes new-round event")
 	_check(unit.movement_remaining == 2, "expiry precedes new-round speed refresh")
-	_check(unit.statuses.has(ordinary) and ordinary.duration == 3,
+	_check(unit.statuses.size() == 1 and unit.statuses[0].id == &"ordinary"
+		and unit.statuses[0].duration == 3,
 		"ordinary duration remains unchanged")
 	session.issue_command({"op": "end_phase"})
 	session.issue_command({"op": "end_phase"})
@@ -105,62 +104,35 @@ func _test_second_side() -> void:
 
 
 func _test_instance_lifecycle() -> void:
-	var battle := _battle()
-	var unit: Combatant = battle.units["second"]
-	battle.setup_opening_restriction("second", _effect())
-	var installed: Status = unit.statuses.back()
-	var unrelated := _effect()
-	unrelated.stacking = Status.Stacking.CUMULATIVE
-	Statuses.apply(unit, unrelated)
-	# Change roster ownership, retaining the setup-side expiry contract.
-	battle.state.side(1).units.erase(unit)
-	var other: Combatant = battle.units["first"]
-	battle.state.side(0).units.erase(other)
-	battle.state.side(1).units.append(other)
-	battle.state.side(0).units.append(unit)
+	# Exercise identical cumulative effects through the actual setup boundary.
+	# Roster transfer, stale removal and death are exercised on Battle in
+	# cx042_battle::opening_instance_lifetime, without mutation hooks here.
+	var ordinary := _effect()
+	ordinary.stacking = Status.Stacking.CUMULATIVE
+	var battle := _battle("native", [ordinary.to_dict()])
+	var unit: Combatant = battle.units.second
+	_check(battle.setup_opening_restriction("second", ordinary) == ""
+		and unit.statuses.size() == 2, "identical cumulative effects coexist")
 	var session := ManualBattleSession.new(battle)
-	session.begin()
-	battle.cmd_end_phase()
-	_check(unit.statuses.has(installed), "new owner's boundary does not expire restriction")
-	_check(battle.state.active_side == 1, "side change preserves a playable opposing phase")
-	battle.cmd_end_phase()
-	_check(not unit.statuses.has(installed) and unit.statuses.has(unrelated)
+	_check(session.begin().ok and battle.cmd_end_phase().accepted
+		and battle.state.active_side == 1 and unit.statuses.size() == 2,
+		"other boundary preserves both instances")
+	_check(battle.cmd_end_phase().accepted and unit.statuses.size() == 1
+		and unit.statuses[0].to_dict() == ordinary.to_dict()
+		and battle.opening_restriction_description(unit).is_empty()
 		and _expiry_count(battle) == 1, "original side expires only tracked instance")
-
-	for death in [false, true]:
-		battle = _battle()
-		unit = battle.units["second"]
-		battle.setup_opening_restriction("second", _effect())
-		if death:
-			unit.life = 0
-			battle._resolve_fatal_event(unit)
-			_check(unit.statuses.is_empty() and not unit.alive,
-				"real death lifecycle clears tracked restriction")
-		else:
-			Statuses.remove(unit, &"opening")
-		unrelated = _effect()
-		Statuses.apply(unit, unrelated)
-		session = ManualBattleSession.new(battle)
-		session.begin()
-		battle.state.active_side = 1
-		battle.cmd_end_phase()
-		_check(unit.statuses.has(unrelated) and _expiry_count(battle) == 0,
-			"stale tracking after %s preserves same-ID status without expiry" %
-				("death" if death else "removal"))
 
 
 func _test_setup_refusals() -> void:
-	var battle := _battle("genesis")
+	var battle := _battle("genesis", [_effect().to_dict()])
 	var unit: Combatant = battle.units["second"]
-	var ordinary := _effect()
-	Statuses.apply(unit, ordinary)
 	_check(battle.setup_opening_restriction("second", _effect()).contains("native")
 		and unit.statuses.size() == 1, "legacy setup refuses without status mutation")
 	var session := ManualBattleSession.new(battle)
 	session.begin()
 	battle.cmd_end_phase()
 	battle.cmd_end_phase()
-	_check(unit.statuses.has(ordinary) and _expiry_count(battle) == 0,
+	_check(unit.statuses.size() == 1 and unit.statuses[0].id == &"opening" and _expiry_count(battle) == 0,
 		"legacy phase boundaries do not expire ordinary restriction")
 	battle = _battle()
 	var before := _snapshot(battle)

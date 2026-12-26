@@ -19,7 +19,6 @@ extends RefCounted
 ## charge; stamina scales the ordinary attack; the RNG rolls it; defence reduces
 ## it; then charge is added. Reproduction is evidence the whole chain agrees.
 
-const Facts := preload("res://core/battle/battle_facts.gd")
 const PROFILE_GENESIS := "genesis"
 const PROFILE_NEW_HORIZONS := "new_horizons"
 const PROFILE_NATIVE := "native"
@@ -52,31 +51,15 @@ const SETTABLE_UNIT_FIELDS := {
 	"alive": true, "once_per_round": true, "steps_this_round": true,
 	"ammo_base": true, "tier": true,
 }
-## Native command preflight/transaction codes (ego_core::command).
-const CMD_CONSTRUCTION_FAILED := 1
-const CMD_HALTED := 2
-const CMD_UNKNOWN_COMMAND := 3
-const CMD_UNKNOWN_UNIT := 4
-const CMD_ACTOR_DOWN := 5
-const CMD_NOT_ACTIVE_SIDE := 6
-const CMD_ALREADY_ACTED := 7
-const CMD_NO_RESOURCES := 8
-const CMD_RESTRICTED_MOVE_COMMAND := 9
-const CMD_RESTRICTED_MELEE := 10
-const CMD_RESTRICTED_RANGED := 11
-const CMD_ACTION_REJECTED := 12
-const CMD_MALFORMED_DESTINATION := 13
-const CMD_MOVE_RESTRICTED := 14
-const CMD_CANNOT_REACH := 15
-const CMD_LACKS_MOVEMENT := 16
-const CMD_UNKNOWN_TARGET := 17
-const CMD_TARGET_DOWN := 18
-const CMD_SAME_SIDE_TARGET := 19
-const CMD_TARGET_UNREACHABLE := 20
-const CMD_OUT_OF_AMMO := 21
-const CMD_NO_RANGED_ATTACK := 22
-const CMD_RANGED_ADJACENT := 23
-const CMD_RANGED_OUT_OF_RANGE := 24
+
+## Explicit deterministic test fake: every native roll returns its maximum.
+class MaxRollRng:
+	extends RefCounted
+
+	func roll(x: int, _stream: StringName = &"combat") -> int:
+		return maxi(0, x - 1)
+
+
 var spec: Dictionary = {}
 var scenario_name: String = "unnamed"
 var seed_value: int = 0
@@ -95,19 +78,17 @@ var action_load_mode: String = ActionDefinitionComposer.STRICT
 var death_replacement_load_mode: String = GenesisDeathReplacementResolver.STRICT
 var death_replacement_diagnostics: Array = []
 var death_replacement_state: Dictionary = {}
-## Pipeline and live provider/fatal lookup belong to this battle.
 ## Additive detached facts; text traces remain the deterministic contract.
 var observations: Array[BattleObservation] = []
-var combat: CombatContext
 var _death_replacement_resolver: GenesisDeathReplacementResolver
 var _action_composition: Dictionary = {}
-var _facts: Facts
-var _inline_action_ids: Dictionary = {}
+## The single authoritative native battle. Every mutation routes through it;
+## the GDScript containers below are detached projections.
+var _battle: EgoBattle
 
 var rng: Variant
 ## Profile-composed primary-melee charge. Ordinary damage rules never receive
 ## it and never branch on profile identity.
-var _attack_command_charge: Callable
 var field: Battlefield
 var units: Dictionary = {}          ## name -> Combatant
 var state: RoundLoop.BattleState
@@ -116,7 +97,8 @@ var state: RoundLoop.BattleState
 var auras_by_source: Dictionary = {}
 var _side_specs: Array = []
 ## Native setup-only restrictions, tracked by exact runtime instance and original side.
-var _opening_restrictions: Array[Dictionary] = []
+var _log_cursor := 0
+var _trace_cursor := 0
 
 var _content_provider: Variant = null
 
@@ -301,27 +283,24 @@ static func prepare_content(p_spec: Dictionary, provider: Variant = null) -> Dic
 	return {"sides": prepared, "error": ""}
 
 
+
+
 func _init(p_spec: Dictionary, injected_rng: Variant = null,
 		injected_content_provider: Variant = null) -> void:
-	var registry := AbilityRegistry.new()
-	Handlers.register_all(registry)
-	combat = CombatContext.new(Pipeline.new(registry),
-		Callable(self, "environment"), Callable(self, "_resolve_fatal_event"))
 	spec = p_spec
 	scenario_name = String(spec.get("name", "unnamed"))
 	seed_value = int(spec.get("seed", 0))
 	var profile_config := profile_configuration(spec)
 	profile = String(profile_config["profile"])
 	var profile_error := String(profile_config["error"])
-	assert(profile_error == "", profile_error)
-	# Assertions are omitted from release builds; keep invalid configuration
-	# from falling through to battle construction there.
 	if profile_error != "":
 		construction_error = profile_error
 		push_error(profile_error)
 		return
 	death_replacement_load_mode = String(spec.get(
 		"death_replacement_load_mode", GenesisDeathReplacementResolver.STRICT))
+	# Content-boundary diagnostics stay GDScript; the native resolver is the
+	# authoritative decision-maker below.
 	_death_replacement_resolver = GenesisDeathReplacementResolver.new(
 		profile, injected_content_provider,
 		String(spec.get("content_compatibility_override", "")),
@@ -360,143 +339,208 @@ func _init(p_spec: Dictionary, injected_rng: Variant = null,
 		return
 	_side_specs = prepared["sides"]
 	_content_provider = injected_content_provider
-	# Provider-composed definitions are the production enumeration source.
-	# Inline entries remain a self-contained fixture override layer.
 	catalogue = (_action_composition.get("definitions", {}) as Dictionary).duplicate()
 	for entry in spec.get("actions", []):
 		var a := Action.from_dict(entry)
 		catalogue[a.id] = a
-		_inline_action_ids[a.id] = true
-	# THE randomness boundary. Rules never choose a generator and never branch on
-	# profile — they receive whatever is injected here and call roll(x, stream).
-	# Genesis compatibility needs ONE shared LegacyRng because the original
-	# advances a single CRT state across every consumer; native keeps
-	# per-subsystem streams so adding a roll in one place does not invalidate
-	# every stored replay. Those requirements are irreconcilable, which is why
-	# this composition-root seam exists and why it is the only general seam in
-	# the engine.
+	# Present the same profile-composed RNG facade to callers. The native battle
+	# is the authority; this facade is synced from it after each mutation.
 	if injected_rng != null:
+		if typeof(injected_rng) != TYPE_OBJECT \
+				or not (injected_rng is Rng or injected_rng is LegacyRng \
+					or injected_rng is MaxRollRng) \
+				or (injected_rng is Rng and injected_rng.get_script() != Rng) \
+				or (injected_rng is LegacyRng \
+					and injected_rng.get_script() != LegacyRng):
+			construction_error = "injected RNG must be Rng, LegacyRng, or Scenario.MaxRollRng"
+			push_error(construction_error)
+			return
 		rng = injected_rng
 	elif profile == PROFILE_GENESIS:
 		rng = LegacyRng.new(seed_value)
 	else:
 		rng = Rng.new(seed_value)
-	# Resolve the charge policy once at the same composition seam as RNG. Native
-	# injects no R3 consumer so established zero-charge/overkill behaviour remains
-	# untouched; New Horizons was rejected before construction reached this point.
-	if profile == PROFILE_GENESIS:
-		_attack_command_charge = Callable(self, "_genesis_attack_command_charge")
-	else:
-		_attack_command_charge = Callable(self, "_no_attack_command_charge")
-	field = _build_field(spec.get("battlefield", {}))
-	var built := _build_sides(_side_specs)
-	construction_error = String(built["error"])
-	if construction_error != "":
-		# _build_sides is transactional for indexes. Drop the staging field too,
-		# so no occupied partial battlefield can be mistaken for a Scenario.
-		field = null
+	# Build the single authoritative native battle from the normalized spec.
+	_battle = EgoBattle.new()
+	var native_spec := _native_spec(prepared["sides"])
+	var build_result: Dictionary = _battle.build(native_spec)
+	if not bool(build_result.get("ok", false)):
+		construction_error = String(build_result.get("error", "native build failed"))
+		_battle = null
 		push_error(construction_error)
 		return
-	units = built["units"]
-	var resolved_actions := _resolve_unit_actions(_side_specs)
-	unit_catalogues = resolved_actions["catalogues"]
-	action_refusals = resolved_actions["refusals"]
-	if action_load_mode == ActionDefinitionComposer.STRICT:
-		var malformed: Array = action_diagnostics.filter(
-				func(d): return String(d.get("code", "")) == "malformed_grant")
-		if not malformed.is_empty():
-			var messages: PackedStringArray = []
-			for diagnostic in malformed:
-				messages.append(String(diagnostic.get("message", "malformed action grant")))
-			construction_error = "action composition failed: %s" % "; ".join(messages)
-			field = null
-			units = {}
-			unit_catalogues = {}
-			action_refusals = {}
-			push_error(construction_error)
-			return
+	var native_construction_error := String(build_result.get("construction_error", ""))
+	if native_construction_error != "":
+		construction_error = native_construction_error
+		_battle = null
+		push_error(construction_error)
+		return
+	# Battle-instance grants, refusals and diagnostics come from native state.
+	_apply_action_binding()
+	# Build detached projections from the authoritative native state.
+	_build_projections()
+
+
+func _apply_action_binding() -> void:
+	var binding: Dictionary = _battle.action_binding()
+	unit_catalogues = {}
+	var unit_actions: Dictionary = binding.get("unit_actions", {})
+	for unit_id in unit_actions:
+		var available: Dictionary = {}
+		var actions: Dictionary = unit_actions[unit_id]
+		for action_id in actions:
+			available[StringName(String(action_id))] = Action.from_dict(actions[action_id])
+		unit_catalogues[String(unit_id)] = available
+	action_refusals = {}
+	var refusals: Dictionary = binding.get("action_refusals", {})
+	for unit_id in refusals:
+		action_refusals[String(unit_id)] = (refusals[unit_id] as Dictionary).duplicate(true)
+	action_diagnostics = (binding.get("diagnostics", []) as Array).duplicate(true)
+
+func _native_spec(prepared_sides: Array) -> Dictionary:
+	var resolver_inputs := _resolver_inputs()
+	var out: Dictionary = {
+		"name": scenario_name,
+		"seed": seed_value,
+		"profile": profile,
+		"battlefield": (spec.get("battlefield", {}) as Dictionary).duplicate(true),
+		"sides": prepared_sides,
+		"actions": (spec.get("actions", []) as Array).duplicate(true),
+		"action_composition": _serialized_composition(),
+		"content_compatibility": resolver_inputs["content_compatibility"],
+		"replacement_sources": resolver_inputs["replacement_sources"],
+		"provider_can_resolve_sources": resolver_inputs["provider_can_resolve_sources"],
+		"death_replacement_load_mode": death_replacement_load_mode,
+		"action_load_mode": action_load_mode,
+	}
+	if spec.has("content_compatibility_override"):
+		out["content_compatibility_override"] = String(spec["content_compatibility_override"])
+	# Explicit supported RNG injection: transfer the actual owned state and
+	# tracing preference; never infer fake behavior from arbitrary subclassing.
+	if rng != null and typeof(rng) == TYPE_OBJECT:
+		if rng is MaxRollRng:
+			out["rng_override"] = {"kind": "max_roll"}
+		elif rng is LegacyRng:
+			var legacy := rng as LegacyRng
+			var snap := legacy.snapshot()
+			out["rng_override"] = {
+				"kind": "legacy",
+				"state": int(snap["state"]),
+				"calls": int(snap["calls"]),
+				"epoch": String(snap["epoch"]),
+				"tracing": legacy.is_tracing(),
+				"trace": legacy.trace.duplicate(true),
+			}
+		elif rng is Rng:
+			var named := rng as Rng
+			out["rng_override"] = {
+				"kind": "named",
+				"seed": int(named.seed_value),
+				"streams": named._streams.duplicate(true),
+				"calls": named.calls.duplicate(true),
+			}
+	return _untype(out)
+
+
+func _untype(value: Variant) -> Variant:
+	if value is Array:
+		var out: Array = []
+		for item in value:
+			out.append(_untype(item))
+		return out
+	if value is Dictionary:
+		var out: Dictionary = {}
+		for key in value:
+			out[key] = _untype(value[key])
+		return out
+	# JSON loaders deliver every number as a float; the native bridge requires
+	# exact integers for integer fields. Normalize integral floats back to int.
+	if value is float and is_finite(float(value)) \
+			and float(value) == floor(float(value)) \
+			and absf(float(value)) < 9007199254740992.0:
+		return int(value)
+	return value
+
+
+func _serialized_composition() -> Dictionary:
+	var composition: Dictionary = _action_composition.duplicate(true)
+	var definitions: Variant = composition.get("definitions", {})
+	if definitions is Dictionary:
+		var serialized: Dictionary = {}
+		for key in definitions:
+			var value: Variant = definitions[key]
+			serialized[key] = (value as Action).to_dict() if value is Action else value
+		composition["definitions"] = serialized
+	elif definitions is Array:
+		var serialized: Array = []
+		for value in definitions:
+			serialized.append((value as Action).to_dict() if value is Action else value)
+		composition["definitions"] = serialized
+	return composition
+
+
+func _resolver_inputs() -> Dictionary:
+	var compat: Dictionary = {}
+	if _content_provider != null \
+			and typeof(_content_provider) == TYPE_OBJECT \
+			and _content_provider.has_method("content_compatibility"):
+		var observed: Variant = _content_provider.call("content_compatibility")
+		if typeof(observed) == TYPE_DICTIONARY:
+			compat = (observed as Dictionary).duplicate(true)
+	var can_resolve: bool = _content_provider != null \
+			and typeof(_content_provider) == TYPE_OBJECT \
+			and _content_provider.has_method("resolve_source_definition")
+	var sources: Dictionary = {}
+	if can_resolve and profile == PROFILE_GENESIS:
+		for tier in GenesisDeathReplacementResolver.GENESIS_SOURCE_BY_TIER:
+			var record: int = int(GenesisDeathReplacementResolver.GENESIS_SOURCE_BY_TIER[tier])
+			var resolved: Variant = _content_provider.call(
+				"resolve_source_definition", "unit", record)
+			if typeof(resolved) == TYPE_DICTIONARY \
+					and (resolved as Dictionary).has("content_id") \
+					and (resolved as Dictionary).has("definition"):
+				sources[str(record)] = {
+					"content_id": String(resolved["content_id"]),
+					"definition": ((resolved["definition"] as Dictionary)).duplicate(true),
+				}
+			else:
+				sources[str(record)] = null
+	return {
+		"content_compatibility": compat,
+		"provider_can_resolve_sources": can_resolve,
+		"replacement_sources": sources,
+	}
+
+
+func _build_projections() -> void:
+	var snap: Dictionary = _battle.snapshot()
+	# Field topology + occupancy.
+	field = _project_field(snap)
+	# Stable Combatant facades keyed by instance id.
+	units = {}
+	for unit_snap in snap.get("units", []):
+		var facade := Combatant.new()
+		facade.restriction_query = _battle.restriction_reason
+		facade.flag_query = _battle.display_flags
+		_apply_unit_snapshot(unit_snap, facade)
+		units[facade.instance_id] = facade
+	# Schedule facade.
 	state = RoundLoop.BattleState.new()
-	state.sides = built["sides"]
-	auras_by_source = _build_auras(_side_specs)
-	if construction_error != "":
-		# Aura construction is part of the same atomic Scenario publication as
-		# side placement. Do not leave earlier staged indexes looking playable.
-		field = null
-		units = {}
-		state = null
-		unit_catalogues = {}
-		action_refusals = {}
-		auras_by_source = {}
-		push_error(construction_error)
-		return
+	_project_state(snap)
+	_place_units(snap)
+	auras_by_source = _project_auras(snap)
+	# Sync the RNG facade + log from the freshly built native state.
+	_sync_rng(snap)
+	log.assign(_battle.log())
+	_log_cursor = log.size()
+	runtime_error = String(_battle.runtime_error())
 
 
-func _resolve_unit_actions(specs: Array) -> Dictionary:
-	var catalogues: Dictionary = {}
-	var refusals: Dictionary = {}
-	var composed_grants: Dictionary = _action_composition.get("grants", {})
-	var source_map: Dictionary = _action_composition.get("source_map", {})
-	var composed_refusals: Dictionary = _action_composition.get("refusals", {})
-	for side in specs:
-		for unit_spec in side.get("units", []):
-			var instance_id := String(unit_spec.get("id", unit_spec.get("name", "")))
-			var content_id := String(unit_spec.get(RESOLVED_CONTENT_ID, ""))
-			var available: Dictionary = {}
-			for action_id in _inline_action_ids:
-				available[action_id] = catalogue[action_id]
-			var raw_grants: Array = composed_grants.get(content_id, []).duplicate(true)
-			for raw_v in unit_spec.get("__scenario_action_grants", []):
-				var raw: Dictionary = raw_v
-				var source_id := int(raw.get("source_id", -1))
-				if raw.has("error"):
-					var candidate := String(source_map.get(source_id,
-							ActionDefinitionComposer.namespace_id(
-								String(_action_composition.get("pack", "")), source_id)))
-					var message := String(raw["error"])
-					if not refusals.has(instance_id):
-						refusals[instance_id] = {}
-					refusals[instance_id][candidate] = message
-					action_diagnostics.append({
-						"code": "malformed_grant",
-						"message": message,
-						"unit": content_id if content_id != "" else instance_id,
-						"source_id": source_id,
-						"canonical_id": candidate,
-					})
-					continue
-				if not source_map.has(source_id):
-					var candidate := ActionDefinitionComposer.namespace_id(
-						String(_action_composition.get("pack", "")), source_id)
-					var message := "unit '%s' has unresolved required action grant source %d" % [
-						content_id if content_id != "" else instance_id, source_id]
-					if not refusals.has(instance_id):
-						refusals[instance_id] = {}
-					refusals[instance_id][candidate] = message
-					continue
-				raw_grants.append({
-					"canonical_id": String(source_map[source_id]),
-					"overrides": raw.get("overrides", {}).duplicate(true),
-				})
-			for grant_v in raw_grants:
-				var grant: Dictionary = grant_v
-				var canonical_id := StringName(String(grant["canonical_id"]))
-				if not catalogue.has(canonical_id):
-					continue
-				available[canonical_id] = ActionDefinitionComposer.resolve_grant(
-					catalogue[canonical_id], grant.get("overrides", {}))
-			catalogues[instance_id] = available
-			if composed_refusals.has(content_id):
-				if not refusals.has(instance_id):
-					refusals[instance_id] = {}
-				refusals[instance_id].merge(
-					(composed_refusals[content_id] as Dictionary).duplicate(true), true)
-	return {"catalogues": catalogues, "refusals": refusals}
-
-
-func _build_field(s: Dictionary) -> Battlefield:
-	var bf := Battlefield.new(int(s.get("width", 7)), int(s.get("height", 7)))
-	for t in s.get("tiles", []):
-		var h := Battlefield.offset_to_axial(int(t["col"]), int(t["row"]))
+func _project_field(snap: Dictionary) -> Battlefield:
+	var fd: Dictionary = snap.get("field", {})
+	var bf := Battlefield.new(int(fd.get("width", 7)), int(fd.get("height", 7)))
+	for t in fd.get("tiles", []):
+		var h := Vector2i(int(t.get("q", 0)), int(t.get("r", 0)))
 		var tile: Battlefield.Tile = bf.tile(h)
 		if tile == null:
 			continue
@@ -509,620 +553,218 @@ func _build_field(s: Dictionary) -> Battlefield:
 	return bf
 
 
-func _build_sides(specs: Array) -> Dictionary:
-	var out: Array = []
-	var built_units: Dictionary = {}
-	for s in specs:
-		var side := RoundLoop.Side.new()
-		side.id = int(s["id"])
-		side.name = String(s.get("name", str(s["id"])))
-		side.leader_initiative = int(s.get("leader_initiative", 0))
-		side.is_attacker = bool(s.get("is_attacker", false))
-		for u in s.get("units", []):
-			var unit := Combatant.new()
-			unit.name = String(u["name"])
-			# Battle-instance identity, distinct from the display name; defaults
-			# to the name so existing scenarios are unaffected.
-			unit.instance_id = String(u.get("id", u["name"]))
-			for key in u:
-				var k := String(key)
-				if k == "id":
-					continue
-				if k in ["name", "at", "flags", "subtypes", "modifiers", "auras",
-						"statuses", "content_id", "instance_id", RESOLVED_CONTENT_ID,
-						"__scenario_action_grants"]:
-					continue
-				if k == "damage_received":
-					unit.damage_received.assign(u[key])
-				else:
-					unit.set(k, u[key])
-			unit.content_id = String(u.get(RESOLVED_CONTENT_ID, ""))
-			for f in u.get("flags", []):
-				unit.set_flag(StringName(String(f)))
-			for m in u.get("modifiers", []):
-				var modifier := Modifier.from_dict(m, 0, String(m.get("handler", "")))
-				if modifier == null:
-					return {"sides": [], "units": {}, "error":
-						"invalid modifier on unit '%s'" % unit.instance_id}
-				unit.modifiers.append(modifier)
-			for status_spec in u.get("statuses", []):
-				if status_spec.has("prevents_action"):
-					return {"sides": [], "units": {}, "error":
-						"status '%s' on unit '%s' uses removed field 'prevents_action'" % [
-							status_spec.get("id", "?"), unit.instance_id]}
-				var restriction_validation := Status.parse_restrictions(
-					status_spec.get("restrictions", []))
-				if not bool(restriction_validation["ok"]):
-					return {"sides": [], "units": {}, "error":
-						"status '%s' on unit '%s': %s" % [status_spec.get("id", "?"),
-							unit.instance_id, restriction_validation["reason"]]}
-				var status := Status.from_dict(status_spec)
-				if status == null:
-					return {"sides": [], "units": {}, "error":
-						"invalid status '%s' on unit '%s'" % [
-							status_spec.get("id", "?"), unit.instance_id]}
-				Statuses.apply(unit, status)
-			for st in u.get("subtypes", []):
-				unit.add_subtype(StringName(String(st)))
-			if not u.has("life_base"):
-				unit.life_base = unit.life
-			if not u.has("stamina_base"):
-				unit.stamina_base = unit.stamina
-			if not u.has("morale_base"):
-				unit.morale_base = unit.morale
-			if not u.has("ammo_base"):
-				unit.ammo_base = unit.ammo
-			if not unit.original_definition.is_empty():
-				unit.original_definition = DeathLifecycle.normalize_definition(
-					unit.original_definition)
-			if built_units.has(unit.instance_id):
-				return {"sides": [], "units": {}, "error":
-					"duplicate unit instance id '%s' — give each unit an explicit \"id\" when several share a display name"
-					% unit.instance_id}
-			var at: Array = u["at"]
-			if not field.place(unit,
-					Battlefield.offset_to_axial(int(at[0]), int(at[1]))):
-				return {"sides": [], "units": {}, "error":
-					"cannot place unit '%s' at %s" % [unit.instance_id, str(at)]}
-			built_units[unit.instance_id] = unit
-			side.units.append(unit)
-		out.append(side)
-	return {"sides": out, "units": built_units, "error": ""}
+func _project_state(snap: Dictionary) -> void:
+	for side_snap in snap.get("sides", []):
+		var side := state.side(side_snap.id)
+		if side == null:
+			side = RoundLoop.Side.new()
+			state.sides.append(side)
+		side.units.clear()
+		side.id = int(side_snap.get("id", 0))
+		side.name = String(side_snap.get("name", ""))
+		side.leader_initiative = int(side_snap.get("leader_initiative", 0))
+		side.is_attacker = bool(side_snap.get("is_attacker", false))
+		side.passed = bool(side_snap.get("passed", false))
+		for uid in side_snap.get("units", []):
+			var facade: Combatant = units.get(String(uid))
+			if facade != null:
+				side.units.append(facade)
+	state.round_number = int(snap.get("round", 0))
+	state.active_side = int(snap.get("active_side", 0))
 
 
-func _build_auras(specs: Array) -> Dictionary:
+func _project_auras(snap: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
-	for side_spec in specs:
-		for u in side_spec.get("units", []):
-			var declared: Array = u.get("auras", [])
-			if declared.is_empty():
-				continue
-			var unit: Combatant = units[String(u.get("id", u["name"]))]
-			var built: Array = []
-			for a in declared:
-				var aura := Auras.Aura.new()
-				aura.id = StringName(String(a["id"]))
-				aura.name = String(a.get("name", a["id"]))
-				aura.scope = Auras.Scope[String(a.get("scope", "ADJACENT"))]
-				aura.affects = Auras.Side[String(a.get("affects", "ALLY"))]
-				aura.stacking = Auras.Stacking[String(a.get("stacking", "MAXIMUM"))]
-				aura.power = int(a.get("power", 0))
-				aura.tick = a.get("tick", {})
-				for st in a.get("only_subtypes", []):
-					aura.only_subtypes.append(StringName(String(st)))
-				for st in a.get("except_subtypes", []):
-					aura.except_subtypes.append(StringName(String(st)))
-				aura.source = unit
-				for m in a.get("modifiers", []):
-					var modifier := Modifier.from_dict(m, int(a.get("power", 0)), aura.name)
-					if modifier == null:
-						construction_error = "invalid modifier in aura '%s'" % aura.name
-						return {}
+	for entry in snap.get("auras", []):
+		var source: Combatant = units.get(String(entry.get("source", "")))
+		if source == null:
+			continue
+		var built: Array = []
+		for a in entry.get("auras", []):
+			var aura := Auras.Aura.new()
+			aura.id = StringName(String(a.get("id", "")))
+			aura.name = String(a.get("name", a.get("id", "")))
+			aura.scope = Auras.Scope[String(a.get("scope", "ADJACENT"))]
+			aura.affects = Auras.Side[String(a.get("affects", "ALLY"))]
+			aura.stacking = Auras.Stacking[String(a.get("stacking", "MAXIMUM"))]
+			aura.power = int(a.get("power", 0))
+			aura.tick = (a.get("tick", {}) as Dictionary).duplicate(true)
+			for st in a.get("only_subtypes", []):
+				aura.only_subtypes.append(StringName(String(st)))
+			for st in a.get("except_subtypes", []):
+				aura.except_subtypes.append(StringName(String(st)))
+			aura.source = source
+			for m in a.get("modifiers", []):
+				var modifier := Modifier.from_dict(m, int(a.get("power", 0)), aura.name)
+				if modifier != null:
 					aura.modifiers.append(modifier)
-				built.append(aura)
-			out[unit] = built
+			built.append(aura)
+		out[source] = built
 	return out
 
+
+func _apply_unit_snapshot(snap: Dictionary, unit: Combatant) -> void:
+	unit.name = String(snap.get("name", "unit"))
+	unit.instance_id = String(snap.get("instance_id", unit.name))
+	unit.content_id = String(snap.get("content_id", ""))
+	unit.definition_id = int(snap.get("definition_id", 0))
+	unit.tier = int(snap.get("tier", 1))
+	if snap.has("original_definition"):
+		var definition: Variant = snap.original_definition
+		unit.original_definition = (definition as Dictionary).duplicate(true) \
+			if definition is Dictionary else {}
+	unit.battle_owned = bool(snap.get("battle_owned", false))
+	unit.discarded = bool(snap.get("discarded", false))
+	var lp: Variant = snap.get("last_position", null)
+	unit.last_position = (lp as Array).duplicate(true) if lp is Array else null
+	unit.attack = int(snap.get("attack", 0))
+	unit.counter_attack = int(snap.get("counter_attack", 0))
+	unit.ranged_attack = int(snap.get("ranged_attack", 0))
+	unit.shooting_range = int(snap.get("shooting_range", 0))
+	unit.defence = int(snap.get("defence", 0))
+	unit.ranged_defence = int(snap.get("ranged_defence", 0))
+	unit.resist = int(snap.get("resist", 0))
+	unit.life_base = int(snap.get("life_base", 1))
+	unit.life = int(snap.get("life", 1))
+	unit.stamina_base = int(snap.get("stamina_base", 10))
+	unit.morale_base = int(snap.get("morale_base", 10))
+	unit.morale = int(snap.get("morale", 10))
+	unit.speed = int(snap.get("speed", 1))
+	unit.attack_bonus = int(snap.get("attack_bonus", 0))
+	unit.defence_bonus = int(snap.get("defence_bonus", 0))
+	unit.conditional_bonus = int(snap.get("conditional_bonus", 0))
+	unit.ammo_base = int(snap.get("ammo_base", 0))
+	unit.morale_break_accumulator = int(snap.get("morale_break_accumulator", 0))
+	unit.stamina_recovery = int(snap.get("stamina_recovery", 0))
+	unit.alive = bool(snap.get("alive", true))
+	unit.damage_received.assign((snap.get("damage_received", [0, 0, 0, 0]) as Array))
+	unit.flags = {}
+	for f in snap.get("flags", []):
+		unit.flags[StringName(String(f))] = true
+	unit.subtypes = {}
+	for st in snap.get("subtypes", []):
+		unit.subtypes[StringName(String(st))] = true
+	unit.modifiers = []
+	for m in snap.get("modifiers", []):
+		var modifier := Modifier.from_dict(m, 0, String(m.get("handler", "")))
+		if modifier != null:
+			unit.modifiers.append(modifier)
+	unit.statuses = []
+	for st in snap.get("statuses", []):
+		var status := Status.from_dict(st)
+		if status != null:
+			unit.statuses.append(status)
+	unit.stamina = int(snap.get("stamina", 0))
+	unit.ammo = int(snap.get("ammo", 0))
+	unit.movement_remaining = int(snap.get("movement_remaining", 0))
+	unit.steps_this_round = int(snap.get("steps_this_round", 0))
+	unit.action_spent = bool(snap.get("action_spent", false))
+	unit.forced_rest = bool(snap.get("forced_rest", false))
+	unit.resting = bool(snap.get("resting", false))
+	var limiters: Dictionary = {}
+	for source in snap.get("once_per_round", []):
+		limiters[StringName(String(source))] = true
+	unit.once_per_round = limiters
+
+
+func _place_units(snap: Dictionary) -> void:
+	# Preserve occupancy handles on refusals and moves. A whole phase can
+	# vacate and reuse the same cell; defer placement until it is free.
+	var pending := {}
+	for data in snap.units:
+		var unit: Combatant = units[data.instance_id]
+		var old := field.find_unit(unit)
+		var pos: Variant = data.position
+		if pos == null:
+			if field.contains(old):
+				field.remove_occupant(old)
+			continue
+		var dest := Vector2i(pos[0], pos[1])
+		if old == dest:
+			continue
+		if field.contains(old):
+			if field.occupant_token(dest) == 0 and field.relocate_occupant(
+					old, dest, field.occupant_token(old)):
+				continue
+			field.remove_occupant(old)
+		pending[unit] = dest
+	for unit in pending:
+		field.place(unit, pending[unit])
+
+
+func _sync_projections() -> void:
+	var reply := _battle.projection(_log_cursor)
+	var snap: Dictionary = reply["value"]
+	for unit_snap in snap.units:
+		var unit: Combatant = units[unit_snap.instance_id]
+		_apply_unit_snapshot(unit_snap, unit)
+	_project_state(snap)
+	_place_units(snap)
+	log.append_array(snap.events)
+	_log_cursor += snap.events.size()
+	_sync_rng(snap)
+	runtime_error = _battle.runtime_error()
+
+
+func _sync_rng(snap: Dictionary) -> void:
+	if rng == null:
+		return
+	var rng_state: Variant = snap.get("rng", {})
+	if not rng_state is Dictionary:
+		return
+	var kind := String(rng_state.get("kind", ""))
+	if kind == "named" and rng is Rng:
+		(rng as Rng)._native.restore(
+			int(rng_state.get("seed", 0)),
+			(rng_state.get("streams", {}) as Dictionary),
+			(rng_state.get("calls", {}) as Dictionary))
+	elif rng is LegacyRng:
+		_trace_cursor = _battle.project_legacy(rng._native, _trace_cursor)
+
+
+# -- presentation helpers ---------------------------------------------------
 
 func side_of(unit: Combatant) -> RoundLoop.Side:
 	return _side_of(unit)
 
 
-## Modifiers from the unit's surroundings — the auras reaching it now.
-func environment(unit: Combatant) -> Array:
-	return _environment_at(unit, null)
-
-
-func _environment_at(unit: Combatant, proposed_position: Variant) -> Array:
-	return Auras.modifiers_for(unit, auras_by_source, field,
-		Callable(self, "side_of"), proposed_position)
-
-
-## Scoped combat context for evaluating a unit as if it stood at `destination`.
-## Preserves the battle's pipeline and external environment injections without
-## mutating the field or the shared CombatContext.
-func _combat_at_position(destination: Vector2i) -> CombatContext:
-	if combat == null or not combat.environment.is_valid():
-		return combat
-	if combat.environment.get_object() != self \
-			or StringName(combat.environment.get_method()) != &"environment":
-		return combat
-	return CombatContext.new(combat.pipeline,
-		Callable(self, "_environment_at").bind(destination),
-		combat.fatal_resolver)
-
-
-func _stamina_suppressed_at(unit: Combatant, destination: Vector2i) -> bool:
-	var resolved := Damage.has_effective_modifier_semantic(
-		unit, ModifierSemantic.Query.STAMINA_MUTATION_SUPPRESSED,
-		_combat_at_position(destination))
-	return ActionPoints._stamina_mutation_suppressed(unit, resolved)
-
-
-func enable_battle_facts() -> bool:
-	if state == null or state.round_number != 0 or _facts != null:
-		return false
-	_facts = Facts.new(state)
-	return _facts.error.is_empty()
-
-
-func battle_facts() -> Dictionary:
-	var error := "battle facts disabled"
-	if _facts != null:
-		error = _facts.error
-		if error.is_empty():
-			if runtime_error.is_empty() and state.round_number > 0:
-				return _facts.snapshot(state.round_number, units)
-			error = "battle not started or halted"
-	return {"ok": false, "error": error, "participants": {}}
-
-
-## Existing aura upkeep. Status duration is intentionally absent: its automatic
-## lifecycle clock and ordering remain unresolved pending R13 observation.
-func _round_upkeep() -> void:
-	if _facts and not auras_by_source.is_empty():
-		_facts.refuse("unsupported aura upkeep")
-	for side in state.sides:
-		# A battle-owned final death may erase itself from this roster.
-		for unit in side.units.duplicate():
-			DeathLifecycle.apply_aura_upkeep(unit, auras_by_source, field,
-				Callable(self, "side_of"), Callable(self, "_resolve_fatal_event"),
-				Callable(self, "_fell"), Callable(self, "emit"))
-			if runtime_error != "":
-				return
-
-# -- helpers -----------------------------------------------------------------
-
-func _at(unit: Combatant) -> String:
-	return DeathLifecycle.scenario_position(unit, field)
-
-
-func emit(line: String) -> void:
-	log.append(line)
-
-
 func _side_of(unit: Combatant) -> RoundLoop.Side:
+	if state == null:
+		return null
 	for s in state.sides:
 		if s.units.has(unit):
 			return s
 	return null
 
 
-func _path_cost(path: Array) -> int:
-	var c := 0
-	for h in path:
-		c += (field.tile(h) as Battlefield.Tile).move_cost
-	return c
+func unit_position_offset(unit: Combatant) -> Vector2i:
+	var axial := field.find_unit(unit)
+	return Battlefield.axial_to_offset(axial) if field.contains(axial) \
+		else Vector2i(-1, -1)
 
 
-func _path_stamina(path: Array) -> int:
-	var c := 0
-	for h in path:
-		c += (field.tile(h) as Battlefield.Tile).stam_cost
-	return c
+func environment(unit: Combatant) -> Array:
+	var out: Array = []
+	for data in _battle.environment_modifiers(unit.instance_id):
+		out.append(Modifier.from_dict(data))
+	return out
 
 
-# -- profile-composed primary-melee charge -----------------------------------
-
-func _no_attack_command_charge(_unit: Combatant, _attacker_xy: Vector2i,
-		_target_xy: Vector2i, _movement_requested: bool) -> Variant:
-	return null
+func current_attack(unit: Combatant, kind: Combatant.AttackKind) -> float:
+	return _battle.attack_preview(unit.instance_id, kind)
 
 
-func _genesis_attack_command_charge(unit: Combatant, attacker_xy: Vector2i,
-		target_xy: Vector2i, movement_requested: bool) -> Dictionary:
-	return ScenarioNumericOrdering.genesis_charge(
-		unit, attacker_xy, target_xy, movement_requested, combat)
-
-
-# -- authoritative manual-command boundary -----------------------------------
-
-## Validate a one-at-a-time presentation command against the current model.
-## This is also the execution gate used by execute_command(); presentation may
-## use it for advisory highlights but may not treat a prior query as authority.
-func query_command(command: Dictionary) -> Dictionary:
-	var op := String(command.get("op", ""))
-	var command_name := _command_name(op)
-	var unit: Combatant = units.get(String(command.get("unit", "")))
-	var side: RoundLoop.Side = null
-	if state != null and unit != null:
-		side = side_of(unit)
-	var context := {
-		"unit": unit, "target": null, "restriction": "",
-		"action_reason": "", "col": 0, "row": 0,
-	}
-	var early: Dictionary = NativeReply.require(EgoCommand.preflight_early(
-		unit._native if unit != null else null, {
-			"op": op,
-			"construction_failed": construction_error != "",
-			"halted": runtime_error != "",
-			"actor_present": unit != null,
-			"actor_alive": unit != null and unit.alive,
-			"actor_active_side": unit != null and side != null \
-				and state != null and side.id == state.active_side,
-		}))
-	if bool(early["complete"]):
-		if bool(early["accepted"]):
-			return _command_query(true, command_name)
-		return _command_query(false, command_name,
-			_command_refusal_text(int(early["reason"]), early, context, command))
-	var target: Combatant = units.get(String(command.get("target", "")))
-	context["target"] = target
-	# Restriction providers are evaluated only after native early checks pass.
-	var restriction := ""
-	var move_restricted := false
-	var melee_restricted := false
-	var ranged_restricted := false
-	if unit != null:
-		match op:
-			"move":
-				restriction = Statuses.restriction_reason(
-					unit, Status.Capability.MOVEMENT)
-				move_restricted = restriction != ""
-			"attack":
-				restriction = Statuses.restriction_reason(
-					unit, Status.Capability.MELEE)
-				melee_restricted = restriction != ""
-			"shoot":
-				restriction = Statuses.restriction_reason(
-					unit, Status.Capability.RANGED)
-				ranged_restricted = restriction != ""
-	context["restriction"] = restriction
-	var restriction_decision: Dictionary = NativeReply.require(
-		EgoCommand.preflight_restriction({
-			"op": op,
-			"move_restricted": move_restricted,
-			"melee_restricted": melee_restricted,
-			"ranged_restricted": ranged_restricted,
-		}))
-	if not bool(restriction_decision["accepted"]):
-		return _command_query(false, command_name,
-			_command_refusal_text(int(restriction_decision["reason"]),
-				restriction_decision, context, command))
-	# Later inputs are interpreted only after the earlier native stages pass.
-	var sentinel := Vector2i(1 << 30, 1 << 30)
-	var actor_pos := sentinel
-	var target_pos := sentinel
-	if field != null:
-		if unit != null and op in ["move", "attack", "shoot"]:
-			actor_pos = field.find_unit(unit)
-		if target != null and op in ["attack", "shoot"]:
-			target_pos = field.find_unit(target)
-	var action_reason := ""
-	var action_ok := false
-	if op == "action" and unit != null:
-		var prepared := _resolve_action_command(unit,
-			String(command.get("action", "")), target)
-		action_reason = String(prepared["reason"])
-		action_ok = action_reason == ""
-		context["action_reason"] = action_reason
-	var destination_valid := false
-	var destination := Vector2i.ZERO
-	var col := 0
-	var row := 0
-	if op == "move":
-		var parsed := _parse_destination(command.get("to"))
-		destination_valid = bool(parsed["valid"])
-		col = int(parsed["col"])
-		row = int(parsed["row"])
-		destination = parsed["destination"]
-		context["col"] = col
-		context["row"] = row
-	var shooting_range := unit.shooting_range if unit != null else 0
-	var request := {
-		"op": op,
-		"construction_failed": construction_error != "",
-		"halted": runtime_error != "",
-		"actor_present": unit != null,
-		"actor_alive": unit != null and unit.alive,
-		"actor_active_side": unit != null and side != null \
-			and state != null and side.id == state.active_side,
-		"target_present": target != null,
-		"target_alive": target != null and target.alive,
-		"target_same_side": unit != null and target != null \
-			and state != null and side_of(target) == side,
-		"move_restricted": move_restricted,
-		"melee_restricted": melee_restricted,
-		"ranged_restricted": ranged_restricted,
-		"action_ok": action_ok,
-		"destination_valid": destination_valid,
-		"destination": destination,
-		"actor_pos": actor_pos,
-		"target_pos": target_pos,
-		"shooting_range": shooting_range,
-	}
-	var decision: Dictionary = NativeReply.require(EgoCommand.preflight(
-		field._native if field != null else null,
-		unit._native if unit != null else null, request))
-	if bool(decision["accepted"]):
-		return _command_query(true, command_name)
-	return _command_query(false, command_name,
-		_command_refusal_text(int(decision["reason"]), decision, context, command))
-
-
-func _parse_destination(value: Variant) -> Dictionary:
-	var invalid := {"valid": false, "col": 0, "row": 0,
-		"destination": Vector2i.ZERO}
-	if typeof(value) != TYPE_ARRAY or (value as Array).size() != 2:
-		return invalid
-	var values: Array = value
-	if not _coordinate_value(values[0]) or not _coordinate_value(values[1]):
-		return invalid
-	var col := int(values[0])
-	var row := int(values[1])
-	return {"valid": true, "col": col, "row": row,
-		"destination": Battlefield.offset_to_axial(col, row)}
-
-
-func _coordinate_value(value: Variant) -> bool:
-	return typeof(value) in [
-		TYPE_INT, TYPE_FLOAT, TYPE_BOOL, TYPE_STRING, TYPE_STRING_NAME]
-
-
-func _command_refusal_text(code: int, decision: Dictionary,
-		context: Dictionary, command: Dictionary) -> String:
-	var unit: Combatant = context["unit"]
-	var target: Combatant = context["target"]
-	var command_name := _command_name(String(command.get("op", "")))
-	match code:
-		CMD_CONSTRUCTION_FAILED:
-			return "scenario construction failed: %s" % construction_error
-		CMD_HALTED:
-			return "battle halted after fatal resolution failure: %s" % runtime_error
-		CMD_UNKNOWN_COMMAND:
-			return "unknown command '%s'" % String(command.get("op", ""))
-		CMD_UNKNOWN_UNIT:
-			return "unknown unit '%s'" % command.get("unit", "")
-		CMD_ACTOR_DOWN:
-			return "%s is down and cannot act" % unit.label()
-		CMD_NOT_ACTIVE_SIDE:
-			return "%s is not in the active side's phase" % unit.label()
-		CMD_ALREADY_ACTED:
-			return "%s has already acted" % unit.label()
-		CMD_NO_RESOURCES:
-			return "%s has no resources left this activation" % unit.label()
-		CMD_RESTRICTED_MOVE_COMMAND:
-			return "%s cannot perform %s: %s" % [
-				unit.label(), command_name, context["restriction"]]
-		CMD_RESTRICTED_MELEE:
-			return "%s cannot perform %s: %s" % [
-				unit.label(), command_name, context["restriction"]]
-		CMD_RESTRICTED_RANGED:
-			return "%s cannot perform %s: %s" % [
-				unit.label(), command_name, context["restriction"]]
-		CMD_ACTION_REJECTED:
-			return String(context["action_reason"])
-		CMD_MALFORMED_DESTINATION:
-			return "movement destination is malformed"
-		CMD_MOVE_RESTRICTED:
-			return "%s cannot move: %s" % [unit.label(), context["restriction"]]
-		CMD_CANNOT_REACH:
-			return "%s cannot reach %d,%d" % [
-				unit.label(), int(context["col"]), int(context["row"])]
-		CMD_LACKS_MOVEMENT:
-			return "%s lacks movement for %d,%d" % [
-				unit.label(), int(context["col"]), int(context["row"])]
-		CMD_UNKNOWN_TARGET:
-			return "unknown target '%s'" % command.get("target", "")
-		CMD_TARGET_DOWN:
-			return "%s is down and cannot be targeted" % target.label()
-		CMD_SAME_SIDE_TARGET:
-			return "%s is on the same side as %s" % [
-				target.label(), unit.label()]
-		CMD_TARGET_UNREACHABLE:
-			return "%s cannot reach %s" % [unit.label(), target.label()]
-		CMD_OUT_OF_AMMO:
-			return "%s is out of ammunition" % unit.label()
-		CMD_NO_RANGED_ATTACK:
-			return "%s cannot make ranged attacks" % unit.label()
-		CMD_RANGED_ADJACENT:
-			return "%s is adjacent to %s; choose a non-adjacent ranged target" % [
-				target.label(), unit.label()]
-		CMD_RANGED_OUT_OF_RANGE:
-			return "%s is out of range of %s (%d > %d)" % [
-				target.label(), unit.label(), int(decision["distance"]),
-				unit.shooting_range]
-	return ""
-
-
-func _ranged_distance_refusal(unit: Combatant, target: Combatant) -> String:
-	var check: Dictionary = NativeReply.require(EgoCommand.ranged_check(
-		field._native, unit._native, field.find_unit(unit),
-		field.find_unit(target), unit.shooting_range, false, false))
-	match int(check["reason"]):
-		CMD_RANGED_ADJACENT:
-			return "%s is adjacent to %s; choose a non-adjacent ranged target" % [
-				target.label(), unit.label()]
-		CMD_RANGED_OUT_OF_RANGE:
-			return "%s is out of range of %s (%d > %d)" % [
-				target.label(), unit.label(), int(check["distance"]),
-				unit.shooting_range]
-	return ""
-
-
-func _observe(kind: BattleObservation.Kind, source := "", target := "") -> void:
-	observations.append(BattleObservation.new(kind, _command_state(), source, target))
-
-
-## Decide and apply a manual command through one authoritative core path.
-func execute_command(command: Dictionary) -> Dictionary:
-	observations = []
-	var before_log := log.size()
-	var query := query_command(command)
-	if not bool(query["accepted"]):
-		return _command_result(false, String(query["command"]),
-			String(query["reason"]), [], false)
-	var before_state := _command_state()
-	var op := String(command.get("op", ""))
-	if op == "end_phase":
-		cmd_end_phase()
-	else:
-		var unit: Combatant = units[String(command["unit"])]
-		match op:
-			"move":
-				var destination: Array = command["to"]
-				cmd_move(unit, int(destination[0]), int(destination[1]))
-			"attack":
-				cmd_attack(unit, units[String(command["target"])])
-			"shoot":
-				cmd_shoot(unit, units[String(command["target"])])
-			"action":
-				cmd_action(unit, String(command.get("action", "")),
-					units.get(String(command.get("target", ""))))
-			"rest":
-				cmd_rest(unit)
-	if runtime_error != "":
-		# The accepted command reached a fatal lifecycle error. Its narrow
-		# fail-closed state is retained, but no further phase machinery runs.
-		pass
-	elif RoundLoop.battle_over(state):
-		emit("== battle over ==")
-	elif op != "end_phase":
-		_auto_end_phase()
-	_observe(BattleObservation.Kind.PHASE)
-	var events: Array = log.slice(before_log)
-	return _command_result(true, String(query["command"]), "", events,
-		before_state != _command_state())
-
-
-func movement_plan(unit: Combatant, col: int, row: int) -> Dictionary:
-	var start := field.find_unit(unit)
-	var goal := Battlefield.offset_to_axial(col, row)
-	var restriction := Statuses.restriction_reason(
-		unit, Status.Capability.MOVEMENT)
-	var result: Dictionary = NativeReply.require(EgoCommand.move_plan(
-		field._native, unit._native, start, goal, restriction != ""))
-	if not bool(result["accepted"]):
-		match int(result["reason"]):
-			CMD_MOVE_RESTRICTED:
-				return {"ok": false, "reason": "%s cannot move: %s" % [
-					unit.label(), restriction]}
-			CMD_LACKS_MOVEMENT:
-				return {"ok": false, "reason": "%s lacks movement for %d,%d" % [
-					unit.label(), col, row]}
-		return {"ok": false, "reason": "%s cannot reach %d,%d" % [
-			unit.label(), col, row]}
-	return {"ok": true, "reason": "", "start": start, "goal": goal,
-		"path": result["path"], "cost": int(result["cost"]),
-		"stamina_cost": int(result["stamina_cost"])}
-
-
-func _resolve_action_command(unit: Combatant, action_id: String,
-		target: Combatant) -> Dictionary:
-	var unit_refusals: Dictionary = action_refusals.get(unit.instance_id, {})
-	if unit_refusals.has(action_id):
-		return {"reason": "unresolved action grant: %s" % unit_refusals[action_id],
-			"refusal": "validation"}
-	var available: Dictionary = unit_catalogues.get(unit.instance_id, {})
-	if not available.has(StringName(action_id)):
-		if catalogue.has(StringName(action_id)):
-			return {"reason": "action is not granted", "refusal": "validation"}
-		return {"reason": "unknown action '%s'" % action_id,
-			"refusal": "unknown"}
-	var action: Action = available[StringName(action_id)]
-	var resolution := ActionRecipeResolver.resolve(action)
-	if not resolution.supported:
-		if resolution.reason.begins_with("invalid declarative recipe"):
-			return {"reason": "action %s refuses: %s" % [
-				action.id, resolution.reason], "refusal": "unsupported"}
-		return {"reason": "action %s is known but unsupported" % action.id,
-			"refusal": "unsupported"}
-	var restriction := Statuses.restriction_reason(
-		unit, Status.Capability.ACTIVATED_ACTION)
-	if restriction != "":
-		return {"reason": restriction, "refusal": "restriction"}
-	var refusal := action.availability(unit,
-		Damage.has_effective_modifier_semantic(
-			unit, ModifierSemantic.Query.STAMINA_MUTATION_SUPPRESSED, combat))
-	if refusal != Action.Refusal.OK:
-		return {"reason": Action.REFUSAL_TEXT[refusal]}
-	if target == null:
-		return {"reason": "requires an existing target"}
-	if not target.alive or target.life <= 0:
-		return {"reason": "%s is down and cannot be targeted" % target.label()}
-	if side_of(target) == side_of(unit):
-		return {"reason": "%s is on the same side as %s" % [
-			target.label(), unit.label()]}
-	if Battlefield.distance(field.find_unit(unit), field.find_unit(target)) != 1:
-		return {"reason": "%s is not adjacent to %s" % [
-			target.label(), unit.label()]}
-	for excluded in action.excluded_targets:
-		if target.has_flag(excluded) or target.has_subtype(excluded):
-			return {"reason": "%s is excluded by %s" % [
-				target.label(), action.id]}
-	return {"reason": "", "action": action, "plan": resolution.plan}
-
-
-func _query_action_command(unit: Combatant, command: Dictionary,
-		command_name: String) -> Dictionary:
-	var prepared := _resolve_action_command(unit,
-		String(command.get("action", "")),
-		units.get(String(command.get("target", ""))))
-	var reason := String(prepared["reason"])
-	return _command_query(reason == "", command_name, reason)
-
-func _command_capability(op: String) -> int:
-	return {
-		"move": Status.Capability.MOVEMENT,
-		"attack": Status.Capability.MELEE,
-		"shoot": Status.Capability.RANGED,
-	}.get(op, -1)
-
-
-func _command_name(op: String) -> String:
-	return {"attack": "melee", "shoot": "ranged", "end_phase": "pass"}.get(op, op)
-
-
-func _command_query(accepted: bool, command: String,
-		reason: String = "") -> Dictionary:
-	return {"accepted": accepted, "command": command, "reason": reason}
-
-
-func _command_result(accepted: bool, command: String, reason: String,
-		events: Array, state_changed: bool) -> Dictionary:
-	var message := reason
-	if accepted and not events.is_empty():
-		message = " | ".join(events)
-	return {
-		"accepted": accepted,
-		"command": command,
-		"reason": reason,
-		"events": events,
-		"state_changed": state_changed,
-		"observations": observations.duplicate() if accepted else [],
-		"errored": runtime_error != "",
-		"runtime_error": runtime_error,
-		# Backward-compatible aliases for Slice 1 callers.
-		"ok": accepted,
-		"message": message,
-		"log": events,
-	}
+func roster(side_id: int, selectable: bool = false) -> Array[Combatant]:
+	var out: Array[Combatant] = []
+	for id in _battle.roster(side_id, selectable):
+		out.append(units[id])
+	return out
 
 
 func _command_state() -> Dictionary:
 	var snapshot := {
-		"round": state.round_number,
-		"active_side": state.active_side,
+		"round": round_number(),
+		"active_side": active_side(),
 		"units": {},
 	}
 	var ids: Array = units.keys()
@@ -1142,503 +784,232 @@ func _command_state() -> Dictionary:
 	return snapshot
 
 
-func unit_position_offset(unit: Combatant) -> Vector2i:
-	var axial := field.find_unit(unit)
-	return Battlefield.axial_to_offset(axial) if field.contains(axial) \
-		else Vector2i(-1, -1)
+# -- native delegation ------------------------------------------------------
+
+func _sync_rng_preference() -> void:
+	if _battle != null and rng is LegacyRng:
+		_battle.enable_rng_trace((rng as LegacyRng).is_tracing())
 
 
-# -- commands ----------------------------------------------------------------
-
-func cmd_move(unit: Combatant, col: int, row: int) -> void:
-	var start := field.find_unit(unit)
-	var goal := Battlefield.offset_to_axial(col, row)
-	var token := field.occupant_token(start)
-	var restriction := Statuses.restriction_reason(
-		unit, Status.Capability.MOVEMENT)
-	var stamina_before := unit.stamina
-	var plan: Dictionary = NativeReply.require(EgoCommand.move_plan(
-		field._native, unit._native, start, goal, restriction != ""))
-	var suppressed := false
-	if bool(plan["accepted"]):
-		var destination: Vector2i = plan["destination"]
-		suppressed = _stamina_suppressed_at(unit, destination)
-	var result: Dictionary = NativeReply.require(EgoCommand.execute_move(
-		field._native, unit._native, start, goal, token, restriction != "",
-		suppressed))
-	if int(result["status"]) == 0:
-		match int(result["reason"]):
-			CMD_MOVE_RESTRICTED:
-				emit("%s cannot move: %s" % [unit.label(), restriction])
-			CMD_LACKS_MOVEMENT:
-				emit("%s lacks movement for %d,%d" % [unit.label(), col, row])
-			_:
-				emit("%s cannot reach %d,%d" % [unit.label(), col, row])
-		return
-	if _facts:
-		_facts.spend(unit, stamina_before)
-	ScenarioNumericOrdering.append_traces(log, [
-		ActionPoints.move_trace(unit, result["report"])])
-	_observe(BattleObservation.Kind.MOVE, unit.instance_id, unit.instance_id)
-	emit("%s moves to %s (%d steps, %d total this round)"
-		% [unit.label(), _at(unit), (result["path"] as Array).size(),
-			unit.steps_this_round])
+func begin_battle() -> Dictionary:
+	if _battle == null:
+		return {"ok": false, "error": construction_error}
+	_sync_rng_preference()
+	var result: Dictionary = _battle.begin_battle()
+	if bool(result.get("ok", false)):
+		_sync_projections()
+	return result
 
 
-## Attack commands carry an implicit move: issuing an attack against a reachable
-## target auto-paths the unit into contact, drawing from the same pool.
-func _approach_plan(unit: Combatant, target: Combatant) -> Dictionary:
-	var result: Dictionary = NativeReply.require(EgoCommand.approach_plan(
-		field._native, unit._native, field.find_unit(unit),
-		field.find_unit(target)))
-	if not bool(result["accepted"]):
-		return {"ok": false}
-	if bool(result["already_adjacent"]):
-		return {"ok": true, "already_adjacent": true}
+func battle_over() -> bool:
+	return _battle != null and _battle.battle_over()
+
+
+func winning_side() -> int:
+	return _battle.winning_side() if _battle != null else -1
+
+
+func active_side() -> int:
+	return _battle.active_side() if _battle != null else 0
+
+
+func round_number() -> int:
+	return _battle.round_number() if _battle != null else 0
+
+
+func enable_battle_facts() -> bool:
+	return _battle != null and _battle.enable_battle_facts()
+
+
+func battle_facts() -> Dictionary:
+	if _battle == null:
+		return {"ok": false, "error": "battle facts disabled", "participants": {}}
+	return _battle.battle_facts()
+
+
+func setup_opening_restriction(unit_id: String, effect: Status) -> String:
+	if _battle == null:
+		return "opening restriction requires a valid battle"
+	if construction_error != "" or runtime_error != "":
+		return "opening restriction requires a valid battle"
+	if effect == null:
+		return "opening restriction requires a nonzero-duration typed restriction"
+	# Native owns the restriction; the facade is refreshed from native state.
+	var result: Dictionary = _battle.setup_opening_restriction(unit_id, effect.to_dict())
+	_sync_projections()
+	return String(result.get("error", "")) if not bool(result.get("ok", false)) else ""
+
+
+func opening_restriction_description(unit: Combatant) -> String:
+	if _battle == null:
+		return ""
+	var result: Variant = _battle.opening_restriction_description(unit.instance_id)
+	return String(result)
+
+
+func ai_choose_command(side_id: int = 1) -> Dictionary:
+	if _battle == null:
+		return {}
+	var command: Variant = _battle.ai_choose_command(side_id)
+	return command if command is Dictionary else {}
+
+
+func has_unit_action(unit_id: String, action_id: String) -> bool:
+	return _battle != null and _battle.has_unit_action(unit_id, action_id)
+
+
+func ai_run_phase() -> Dictionary:
+	if _battle == null:
+		return {"commands": [], "results": [], "reason": construction_error}
+	_sync_rng_preference()
+	var report: Dictionary = _battle.ai_run_phase()
+	_sync_projections()
+	return report
+
+
+func query_command(command: Dictionary) -> Dictionary:
+	if _battle == null:
+		return {"accepted": false, "command": _command_name(String(command.get("op", ""))),
+			"reason": "scenario construction failed: %s" % construction_error}
+	var normalized: Dictionary = _untype(command.duplicate(true)) as Dictionary
+	var reply: Dictionary = _battle.query_command(normalized)
+	if not bool(reply.get("ok", false)):
+		return {"accepted": false,
+			"command": _command_name(String(command.get("op", ""))),
+			"reason": String(reply.get("error", ""))}
+	var value: Dictionary = reply["value"]
 	return {
-		"ok": true,
-		"already_adjacent": false,
-		"cost": int(result["cost"]),
-		"destination": result["destination"],
-		"path": result["path"],
+		"accepted": bool(value.get("accepted", false)),
+		"command": String(value.get("command", "")),
+		"reason": String(value.get("reason", "")),
 	}
 
 
-func _approach(unit: Combatant, target: Combatant) -> bool:
-	var here := field.find_unit(unit)
-	var target_hex := field.find_unit(target)
-	var token := field.occupant_token(here)
-	var stamina_before := unit.stamina
-	var plan: Dictionary = NativeReply.require(EgoCommand.approach_plan(
-		field._native, unit._native, here, target_hex))
-	var suppressed := false
-	if bool(plan["accepted"]) and not bool(plan["already_adjacent"]):
-		var destination: Vector2i = plan["destination"]
-		suppressed = _stamina_suppressed_at(unit, destination)
-	var result: Dictionary = NativeReply.require(EgoCommand.execute_approach(
-		field._native, unit._native, here, target_hex, token, suppressed))
-	var status := int(result["status"])
-	if status == 0:
-		return false
-	if status == 2:
-		return true
-	if _facts:
-		_facts.spend(unit, stamina_before)
-	ScenarioNumericOrdering.append_traces(log, [
-		ActionPoints.move_trace(unit, result["report"])])
-	_observe(BattleObservation.Kind.MOVE, unit.instance_id, unit.instance_id)
-	emit("%s closes to %s (%d steps)" % [unit.label(), _at(unit),
-		(result["path"] as Array).size()])
-	return true
+func execute_command(command: Dictionary) -> Dictionary:
+	if _battle == null:
+		return _command_result(false, _command_name(String(command.get("op", ""))),
+			"scenario construction failed: %s" % construction_error, [], false)
+	observations = []
+	_sync_rng_preference()
+	var normalized: Dictionary = _untype(command.duplicate(true)) as Dictionary
+	var reply: Dictionary = _battle.execute_command(normalized)
+	if not bool(reply.get("ok", false)):
+		return _command_result(false, _command_name(String(command.get("op", ""))),
+			String(reply.get("error", "")), [], false)
+	var value: Dictionary = reply["value"]
+	_sync_projections()
+	observations = _observations_from_native(value.get("observations", []))
+	return _command_result(
+		bool(value.get("accepted", false)),
+		String(value.get("command", "")),
+		String(value.get("reason", "")),
+		(value.get("events", []) as Array).duplicate(true),
+		bool(value.get("state_changed", false)))
 
 
-func _resolve_fatal_event(unit: Combatant) -> Dictionary:
-	var result := DeathLifecycle.resolve_for_scenario(unit, field, state.sides,
-		Callable(_death_replacement_resolver, "decision_for"), log, combat)
-	var failure := String(result.get("error", ""))
-	if failure != "":
-		runtime_error = failure
-	return result
-
-func _fell(unit: Combatant) -> void:
-	var h := field.find_unit(unit)
-	if field.contains(h):
-		field.remove_occupant(h)
-	emit("%s falls" % unit.label())
+func _observations_from_native(values: Array) -> Array[BattleObservation]:
+	var out: Array[BattleObservation] = []
+	for observation in values:
+		var d: Dictionary = observation
+		out.append(BattleObservation.new(
+			int(d.get("kind", 0)),
+			(d.get("state", {}) as Dictionary).duplicate(true),
+			String(d.get("source", "")),
+			String(d.get("target", "")),
+			int(d.get("amount", 0))))
+	return out
 
 
-## One exchange: the attack and any retaliation, in the right order.
-##
-## Melee is answered; a shot is not. Первый удар moves the retaliation ahead of
-## the blow that caused it, so a defender can kill an attacker before the attack
-## lands.
-func _strike(unit: Combatant, target: Combatant, kind: Combatant.AttackKind,
-		attack_context: Variant = null, primary_melee_charge: Variant = null,
-		spend_attack_cost: bool = true) -> Counterattack.Exchange:
-	var visual_state := _command_state()
-	var stamina_before := unit.stamina
-	var ex := ScenarioNumericOrdering.resolve_exchange(
-		log, unit, target, rng, kind, attack_context, primary_melee_charge,
-		spend_attack_cost, combat)
-
-	if _facts:
-		_facts.spend(unit, stamina_before)
-		_facts.exchange(unit, target, kind, ex, state.round_number)
-	for index in ex.order.size():
-		var entry: Array = ex.order[index]
-		var source := unit.instance_id if entry[0] == "attack" else target.instance_id
-		var recipient := target.instance_id if entry[0] == "attack" else unit.instance_id
-		var facts: Dictionary = ex.observations[index]
-		for id in facts.before:
-			visual_state.units[id].merge(facts.before[id], true)
-		observations.append(BattleObservation.new(
-			BattleObservation.Kind.STRIKE, visual_state, source, recipient))
-		if int(entry[1]) > 0:
-			observations.append(BattleObservation.new(
-				BattleObservation.Kind.IMPACT, visual_state, source, recipient, int(entry[1])))
-		for id in facts.after:
-			visual_state.units[id].merge(facts.after[id], true)
-		observations.append(BattleObservation.new(
-			BattleObservation.Kind.RESOURCE, visual_state, source, recipient))
-		for id in facts.after:
-			if facts.before[id].alive and not facts.after[id].alive:
-				observations.append(BattleObservation.new(
-					BattleObservation.Kind.DEFEAT, visual_state, source, id))
-		if String(entry[0]) == "attack":
-			emit("%s hits %s for %d (%s at %d/%d, stamina %d)"
-				% [unit.label(), target.label(), int(entry[1]), target.label(),
-					maxi(0, target.life), target.life_base, unit.stamina])
-		else:
-			emit("%s counters%s for %d (%s at %d/%d)"
-				% [target.label(), " first" if ex.counter_first else "",
-					int(entry[1]), unit.label(),
-					maxi(0, unit.life), unit.life_base])
-	if ex.defender_died:
-		_fell(target)
-	if ex.attacker_died:
-		_fell(unit)
-	if not ex.countered and ex.reason != Counterattack.NoCounter.RANGED \
-			and ex.reason != Counterattack.NoCounter.DEAD:
-		emit("  (%s does not counter: %s)"
-			% [target.label(), Counterattack.REASON_TEXT[ex.reason]])
-	_observe(BattleObservation.Kind.RESOURCE, unit.instance_id, unit.instance_id)
-	return ex
-
-
-func _primary_melee_charge_at_command_entry(unit: Combatant,
-		target: Combatant, movement_requested: bool) -> Variant:
-	var attacker_entry := Battlefield.axial_to_offset(field.find_unit(unit))
-	var target_entry := Battlefield.axial_to_offset(field.find_unit(target))
-	var charge_decision: Variant = _attack_command_charge.call(
-		unit, attacker_entry, target_entry, movement_requested)
-	return ScenarioNumericOrdering.charge_value(
-		log, charge_decision, attacker_entry, target_entry, movement_requested)
-
-
-func cmd_attack(unit: Combatant, target: Combatant) -> void:
-	if not target.alive:
-		emit("%s has no target: %s is down" % [unit.label(), target.label()])
-		return
-	if unit.action_spent:
-		emit("%s has already acted" % unit.label())
-		return
-	var restriction := Statuses.restriction_reason(unit, Status.Capability.MELEE)
-	if restriction != "":
-		emit("%s cannot perform melee: %s" % [unit.label(), restriction])
-		return
-	# Resolve both R3 applicability and distance before automatic approach
-	# mutates battlefield occupancy or the environment-derived modifier set.
-	var attacker_entry_h := field.find_unit(unit)
-	var target_entry_h := field.find_unit(target)
-	var movement_requested := Battlefield.distance(
-		attacker_entry_h, target_entry_h) != 1
-	var primary_melee_charge: Variant = _primary_melee_charge_at_command_entry(
-		unit, target, movement_requested)
-	if not _approach(unit, target):
-		emit("%s cannot reach %s" % [unit.label(), target.label()])
-		return
-	_strike(unit, target, Combatant.AttackKind.MELEE, null,
-		primary_melee_charge)
-
-
-func cmd_shoot(unit: Combatant, target: Combatant) -> void:
-	if not target.alive:
-		emit("%s has no target: %s is down" % [unit.label(), target.label()])
-		return
-	if unit.action_spent:
-		emit("%s has already acted" % unit.label())
-		return
-	var restriction := Statuses.restriction_reason(unit, Status.Capability.RANGED)
-	if restriction != "":
-		emit("%s cannot perform ranged: %s" % [unit.label(), restriction])
-		return
-	var check: Dictionary = NativeReply.require(EgoCommand.ranged_check(
-		field._native, unit._native, field.find_unit(unit),
-		field.find_unit(target), unit.shooting_range, true, false))
-	match int(check["reason"]):
-		CMD_OUT_OF_AMMO:
-			emit("%s is out of ammunition" % unit.label())
-			return
-		CMD_RANGED_ADJACENT:
-			emit("%s is adjacent to %s; choose a non-adjacent ranged target" % [
-				target.label(), unit.label()])
-			return
-		CMD_RANGED_OUT_OF_RANGE:
-			emit("%s is out of range of %s (%d > %d)" % [
-				target.label(), unit.label(), int(check["distance"]),
-				unit.shooting_range])
-			return
-	unit.ammo -= 1
-	_strike(unit, target, Combatant.AttackKind.RANGED)
-
-
-func cmd_rest(unit: Combatant) -> void:
-	var result: Dictionary = NativeReply.require(EgoCommand.execute_rest(
-		unit._native, unit.stamina_base, unit.stamina_recovery,
-		unit.has_flag(&"Зуд")))
-	if int(result["status"]) == 0:
-		emit("%s has already acted" % unit.label())
-		return
-	emit("%s rests (stamina %d)" % [unit.label(), unit.stamina])
-
-
-func cmd_extra_turn(unit: Combatant, c: Dictionary) -> void:
-	var r: Array = ActionPoints.grant_extra_turn(
-		unit, StringName(String(c.get("source", ""))),
-		bool(c.get("once_per_round", false)),
-		bool(c.get("fire_round_start", false)), false, combat.speed_contribution(unit))
-	emit("%s %s an extra turn (movement %d, steps %d)"
-		% [unit.label(), "receives" if bool(r[0]) else "is refused",
-			unit.movement_remaining, unit.steps_this_round])
-
-
-## Execute validated typed operations through existing battle primitives.
-## Recipe selection remains pure; command ownership stays in Scenario.
-func _execute_action_attack(operation: ActionExecutionPlan.AttackOp,
-		unit: Combatant, target: Combatant) -> Counterattack.Exchange:
-	var charge_value: Variant = _primary_melee_charge_at_command_entry(
-		unit, target, false)
-	return _strike(unit, target, Combatant.AttackKind.MELEE, operation,
-		charge_value, false)
-
-
-func _execute_action_resource_delta(
-		operation: ActionExecutionPlan.ResourceDeltaOp,
-		target: Combatant) -> Trace:
-	assert(operation.target == ActionExecutionPlan.OperationTarget.SELECTED_ENEMY
-		and operation.resource == ActionExecutionPlan.ResourceKind.STAMINA
-		and operation.amount <= 0,
-		"unsupported internal ResourceDeltaOp parameters")
-	var trace := Stamina.apply_tactical_drain(target, operation.amount,
-		Damage.has_effective_modifier_semantic(
-			target, ModifierSemantic.Query.STAMINA_MUTATION_SUPPRESSED, combat))
-	ScenarioNumericOrdering.append_traces(log, [trace])
-	_observe(BattleObservation.Kind.EFFECT, "", target.instance_id)
-	return trace
-
-
-func cmd_action(unit: Combatant, action_id: String,
-		target: Combatant = null) -> void:
-	var prepared := _resolve_action_command(unit, action_id, target)
-	var reason := String(prepared["reason"])
-	if reason != "":
-		match String(prepared.get("refusal", "validation")):
-			"unknown":
-				emit(reason)
-			"unsupported":
-				emit("%s: %s" % [unit.label(), reason])
-			_:
-				emit("%s cannot use %s: %s" % [
-					unit.label(), action_id, reason])
-		return
-
-	var action: Action = prepared["action"]
-	var plan: ActionExecutionPlan = prepared["plan"]
-	if _facts:
-		_facts.refuse("unsupported action activity: " + action_id)
-	var operation_names: Array[String] = []
-	for operation in plan.operations():
-		operation_names.append(String(operation.kind))
-	var before_stamina := unit.stamina
-	emit("%s requests action %s" % [unit.label(), action.id])
-	emit("  [action] %s resolved plan [%s]" % [
-		action.id, ", ".join(operation_names)])
-	var action_cost_trace := action.pay(unit,
-		Damage.has_effective_modifier_semantic(
-			unit, ModifierSemantic.Query.STAMINA_MUTATION_SUPPRESSED, combat))
-	ScenarioNumericOrdering.append_traces(log, [action_cost_trace])
-	_observe(BattleObservation.Kind.RESOURCE, unit.instance_id, unit.instance_id)
-	emit("  [action] %s payment stamina %d -> %d; spent %s" % [
-		action.id, before_stamina, unit.stamina, str(unit.action_spent)])
-
-	var attack := func(operation: ActionExecutionPlan.AttackOp) -> Variant:
-		emit("  [action] operation AttackOp melee scale %d/%d" % [
-			operation.initiating_attack_scale_numerator,
-			operation.initiating_attack_scale_denominator])
-		return _execute_action_attack(operation, unit, target)
-	var resource_delta := func(
-			operation: ActionExecutionPlan.ResourceDeltaOp) -> Variant:
-		var before := target.stamina
-		emit("  [action] operation ResourceDeltaOp selected_enemy stamina %+d"
-			% operation.amount)
-		var trace := _execute_action_resource_delta(operation, target)
-		emit("  [action] resource result %s stamina %d -> %d" % [
-			target.label(), before, target.stamina])
-		return trace
-	ActionExecutionPlan.Executor.execute(plan, attack, resource_delta)
-	emit("  [action] %s result target life %d stamina %d" % [
-		action.id, maxi(0, target.life), target.stamina])
-	emit("  [action] %s terminal actor spent %s" % [
-		action.id, str(unit.action_spent)])
-
-
-## Install a fresh restriction without stacking into or modifying an existing status.
-## Empty reason means success. No refused setup mutates battle state.
-func setup_opening_restriction(unit_id: String, effect: Status) -> String:
-	if construction_error != "" or runtime_error != "" or field == null or state == null:
-		return "opening restriction requires a valid battle"
-	if profile != PROFILE_NATIVE:
-		return "opening restriction requires the native profile"
-	if state.round_number != 0:
-		return "opening restriction must be installed before the first phase"
-	var unit: Combatant = units.get(unit_id)
-	if unit == null or not unit.alive or unit.life <= 0 or side_of(unit) == null:
-		return "opening restriction requires a living battle instance"
-	if effect == null or effect.id == &"" or effect.duration == 0 \
-			or effect.restrictions.is_empty():
-		return "opening restriction requires a nonzero-duration typed restriction"
-	for capability in effect.restrictions:
-		if not Status.is_capability(capability):
-			return "opening restriction contains an unknown capability"
-	# A private copy cannot alias a caller's or another unit's runtime status.
-	var installed := effect.copy()
-	installed.stacking = Status.Stacking.CUMULATIVE
-	Statuses.apply(unit, installed)
-	_opening_restrictions.append({"unit": unit, "effect": installed,
-		"side": side_of(unit).id})
-	return ""
-
-
-## Presentation reads expiry from the same exact-instance tracking as the clock.
-func opening_restriction_description(unit: Combatant) -> String:
-	var descriptions: Array[String] = []
-	for entry in _opening_restrictions:
-		if entry["unit"] == unit and unit.statuses.has(entry["effect"]):
-			var effect: Status = entry["effect"]
-			var side: RoundLoop.Side = state.side(int(entry["side"]))
-			descriptions.append("%s — expires at end of %s's opening side phase" % [
-				effect.describe(), side.name])
-	return "; ".join(descriptions)
-
-
-func _expire_opening_restrictions() -> void:
-	if profile != PROFILE_NATIVE:
-		return
-	var kept: Array[Dictionary] = []
-	for entry in _opening_restrictions:
-		var unit: Combatant = entry["unit"]
-		var effect: Status = entry["effect"]
-		if not unit.statuses.has(effect):
-			continue
-		if int(entry["side"]) != state.active_side:
-			kept.append(entry)
-			continue
-		unit.statuses.erase(effect)
-		emit("%s: %s expires at end of side %d's opening phase" % [
-			unit.label(), effect.describe(), state.active_side])
-	_opening_restrictions = kept
-
-
-func cmd_end_phase() -> void:
-	_expire_opening_restrictions()
-	if RoundLoop.end_phase(state, combat):
-		emit("-- round %d, side %d first --" % [state.round_number, state.active_side])
-		_round_upkeep()
-	else:
-		emit("-- side %d --" % state.active_side)
-
-
-## R7: exhaustion hands control over just like an explicit pass. Check after
-## every unit command, matching the oracle and the recovered roster scan.
-func _auto_end_phase() -> void:
-	while runtime_error == "" and not RoundLoop.battle_over(state) \
-			and RoundLoop.phase_done(state, state.active_side):
-		var before: int = state.round_number
-		_expire_opening_restrictions()
-		var new_round: bool = RoundLoop.end_phase(state, combat)
-		if new_round:
-			emit("-- round %d, side %d first (both sides exhausted) --"
-				% [state.round_number, state.active_side])
-			_round_upkeep()
-		else:
-			emit("-- side %d takes over (no units left to act) --"
-				% state.active_side)
-		if state.round_number == before and not new_round \
-				and not RoundLoop.phase_done(state, state.active_side):
-			break
-
-
-# -- run ---------------------------------------------------------------------
-
-## Run scripted commands using this battle's own live context.
 func run() -> Dictionary:
-	if construction_error != "" or field == null or state == null:
+	if construction_error != "" or _battle == null:
 		return {"name": scenario_name, "seed": seed_value, "log": [],
 			"final": {}, "error": "scenario construction failed: %s" % construction_error}
-	return _run()
-
-
-func _run() -> Dictionary:
-	RoundLoop.begin_battle(state, combat)
-	emit("== %s (seed %d) ==" % [scenario_name, seed_value])
-	emit("-- round %d, side %d first --" % [state.round_number, state.active_side])
-	var status_units: Array = units.keys()
-	status_units.sort()
-	for unit_id in status_units:
-		var status_unit: Combatant = units[unit_id]
-		if not status_unit.statuses.is_empty():
-			emit("  %s: statuses [%s]" % [
-				status_unit.label(), Statuses.describe_all(status_unit)])
-
-	for c in spec.get("commands", []):
-		var op := String(c["op"])
-		if op == "end_phase":
-			cmd_end_phase()
-			continue
-		var unit: Combatant = units.get(String(c.get("unit", "")))
-		if unit == null:
-			emit("unknown unit '%s'" % c.get("unit", ""))
-			continue
-		if not unit.alive:
-			emit("%s is down and cannot act" % unit.label())
-			continue
-		var side := _side_of(unit)
-		if side != null and side.id != state.active_side:
-			emit("%s is not in the active side's phase" % unit.label())
-			continue
-		match op:
-			"move":
-				cmd_move(unit, int(c["to"][0]), int(c["to"][1]))
-			"attack":
-				cmd_attack(unit, units[String(c["target"])])
-			"shoot":
-				cmd_shoot(unit, units[String(c["target"])])
-			"rest":
-				cmd_rest(unit)
-			"action":
-				cmd_action(unit, String(c.get("action", "")),
-					units.get(String(c.get("target", ""))))
-			"extra_turn":
-				cmd_extra_turn(unit, c)
-			_:
-				emit("unknown command '%s'" % op)
-		if runtime_error != "":
-			break
-		if RoundLoop.battle_over(state):
-			emit("== battle over ==")
-			break
-		_auto_end_phase()
-
-	return {"name": scenario_name, "seed": seed_value,
-			"log": log, "final": final_state()}
+	_sync_rng_preference()
+	var commands: Array = _untype((spec.get("commands", []) as Array).duplicate(true)) as Array
+	var reply: Dictionary = _battle.run(commands)
+	if not bool(reply.get("ok", false)):
+		return {"name": scenario_name, "seed": seed_value, "log": [],
+			"final": {}, "error": String(reply.get("error", ""))}
+	var value: Dictionary = reply["value"]
+	_sync_projections()
+	return {
+		"name": scenario_name,
+		"seed": seed_value,
+		"log": (value.get("log", []) as Array).duplicate(true),
+		"final": (value.get("final", {}) as Dictionary).duplicate(true),
+	}
 
 
 func final_state() -> Dictionary:
-	var out: Dictionary = {}
-	var names: Array = units.keys()
-	names.sort()
-	for n in names:
-		var u: Combatant = units[n]
-		var unit_state := {
-			"alive": u.alive, "life": maxi(0, u.life), "stamina": u.stamina,
-			"at": _at(u), "steps_this_round": u.steps_this_round,
-			"action_spent": u.action_spent,
-			"movement_remaining": u.movement_remaining,
-			"ammo": u.ammo, "damage_received": u.damage_received.duplicate(),
-		}
-		if not u.statuses.is_empty():
-			unit_state["statuses"] = Statuses.serialize(u)
-		if DeathLifecycle.has_scenario_final_details(u):
-			unit_state.merge(DeathLifecycle.scenario_final_details(u, _side_of(u)))
-		out[n] = unit_state
-	return out
+	if _battle == null:
+		return {}
+	return _battle.final_state()
+
+
+func movement_plan(unit: Combatant, col: int, row: int) -> Dictionary:
+	var plan: Dictionary = _battle.movement_plan(unit.instance_id, col, row).value
+	if plan.ok:
+		plan.start = Vector2i(plan.start[0], plan.start[1])
+		plan.goal = Vector2i(plan.goal[0], plan.goal[1])
+		var path: Array[Vector2i] = []
+		for cell in plan.path:
+			path.append(Vector2i(cell[0], cell[1]))
+		plan.path = path
+	return plan
+
+
+func _command_name(op: String) -> String:
+	return {"attack": "melee", "shoot": "ranged", "end_phase": "pass"}.get(op, op)
+
+
+func _command_result(accepted: bool, command: String, reason: String,
+		events: Array, state_changed: bool) -> Dictionary:
+	var message := reason
+	if accepted and not events.is_empty():
+		message = " | ".join(events)
+	return {
+		"accepted": accepted,
+		"command": command,
+		"reason": reason,
+		"events": events,
+		"state_changed": state_changed,
+		"observations": observations.duplicate() if accepted else [],
+		"errored": runtime_error != "",
+		"runtime_error": runtime_error,
+		"ok": accepted,
+		"message": message,
+		"log": events,
+	}
+
+
+func cmd_move(unit: Combatant, col: int, row: int) -> Dictionary:
+	return execute_command({"op": "move", "unit": unit.instance_id, "to": [col, row]})
+
+
+func cmd_attack(unit: Combatant, target: Combatant) -> Dictionary:
+	return execute_command({"op": "attack", "unit": unit.instance_id,
+		"target": target.instance_id})
+
+
+func cmd_shoot(unit: Combatant, target: Combatant) -> Dictionary:
+	return execute_command({"op": "shoot", "unit": unit.instance_id,
+		"target": target.instance_id})
+
+
+func cmd_rest(unit: Combatant) -> Dictionary:
+	return execute_command({"op": "rest", "unit": unit.instance_id})
+
+
+func cmd_extra_turn(unit: Combatant, c: Dictionary) -> Dictionary:
+	return execute_command(c.duplicate(true).merged({"op": "extra_turn",
+		"unit": unit.instance_id}, true))
+
+
+func cmd_action(unit: Combatant, action_id: String,
+		target: Combatant = null) -> Dictionary:
+	return execute_command({"op": "action", "unit": unit.instance_id,
+		"action": action_id, "target": target.instance_id if target != null else ""})
+
+
+func cmd_end_phase() -> Dictionary:
+	return execute_command({"op": "end_phase"})

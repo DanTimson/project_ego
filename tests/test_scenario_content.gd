@@ -125,7 +125,7 @@ func _test_aura_construction_fail_closed() -> void:
 		"modifiers": [{"handler": "stat_delta", "semantics": ["unknown.semantic"]}],
 	}]
 	var built := Scenario.new(invalid)
-	_check_failed_construction(built, "invalid modifier in aura",
+	_check_failed_construction(built, "invalid aura",
 		"invalid aura semantic")
 	var session := ManualBattleSession.new(built)
 	var begun := session.begin()
@@ -401,6 +401,58 @@ func _init() -> void:
 		static_override, null, provider).units["attacker-1"]
 	_check(static_unit.ammo_base == 6 and static_unit.tier == 3,
 		"ammo_base and tier remain legitimate canonical static fields")
+
+	var rollback_spec := {
+		"name": "lifecycle projection", "profile": "native", "seed": 41,
+		"battlefield": {"width": 5, "height": 5, "tiles": []},
+		"sides": [
+			{"id": 0, "name": "attackers", "is_attacker": true,
+				"leader_initiative": 1, "units": [{"id": "initiator",
+					"name": "Initiator", "at": [1, 2], "attack": 100,
+					"counter_attack": 0, "defence": 0, "ranged_defence": 0,
+					"life": 20, "stamina": 10, "morale": 5, "speed": 3}]},
+			{"id": 1, "name": "defenders", "leader_initiative": 0, "units": [
+				{"id": "reviver", "name": "Reviver", "at": [2, 2], "attack": 0,
+					"counter_attack": 30, "defence": 0, "ranged_defence": 0,
+					"life": 1, "life_base": 12, "stamina": 4, "stamina_base": 9,
+					"morale": 7, "morale_base": 11, "ammo": 2, "ammo_base": 5,
+					"speed": 3, "movement_remaining": 2,
+					"original_definition": {"name": "orig", "definition_id": 7,
+						"life_base": 17, "speed": 3},
+					"statuses": [
+						{"id": "runtime-4a", "name": "Revive marker",
+							"duration": -1, "modifiers": [{"ability": 74,
+								"handler": "stat_delta", "hook": "STAT_PASSIVE",
+								"power": 0, "params": {"stat": "unused"},
+								"source": "synthetic lifecycle marker"}]},
+						{"id": "runtime-5a", "name": "Rollback marker",
+							"duration": -1, "modifiers": [{"ability": 90,
+								"handler": "stat_delta", "hook": "STAT_PASSIVE",
+								"power": 0, "params": {"stat": "unused"},
+								"source": "synthetic lifecycle marker"}]}]},
+				{"id": "ally", "name": "Adjacent ally", "at": [3, 2],
+					"attack": 0, "counter_attack": 0, "defence": 0,
+					"ranged_defence": 0, "life": 10, "stamina": 10, "morale": 5,
+					"speed": 1}]},
+		],
+		"commands": [{"op": "attack", "unit": "initiator", "target": "reviver"}],
+	}
+	var rolled_back := Scenario.new(rollback_spec)
+	var rolled_result := rolled_back.run()
+	var face: Combatant = rolled_back.units["reviver"]
+	var native_reviver: Dictionary = {}
+	for entry in (rolled_back._battle.snapshot()["units"] as Array):
+		if String(entry["instance_id"]) == "reviver":
+			native_reviver = entry
+	_check(rolled_back.construction_error == "" and face.name == "orig"
+		and face.definition_id == 7 and face.original_definition.is_empty()
+		and native_reviver.get("name", "") == face.name
+		and int(native_reviver.get("definition_id", 0)) == face.definition_id
+		and (native_reviver.get("original_definition", {}) as Dictionary).is_empty()
+		and rolled_result["log"].any(func(line): return "transformation_reverted" in String(line)),
+		"lifecycle rollback projects cleared original_definition with surviving identity",
+		str([face.name, face.definition_id, face.original_definition,
+			native_reviver.get("original_definition")]))
 
 	print("\n%s" % ["ALL PASS" if failures == 0 else "%d FAILURES" % failures])
 	quit(1 if failures else 0)

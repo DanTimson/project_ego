@@ -594,8 +594,8 @@ func _test_isolation_and_replay() -> bool:
 	var ok := true
 	var first := _battle()
 	var second := _battle()
-	RoundLoop.begin_battle(first.state, first.combat)
-	RoundLoop.begin_battle(second.state, second.combat)
+	first.begin_battle()
+	second.begin_battle()
 	var initial_second := _snapshot(second)
 	var commands: Array = [
 		{"op": "move", "unit": "actor", "to": [1, 0]},
@@ -622,7 +622,7 @@ func _test_isolation_and_replay() -> bool:
 		and bool(first_trace[7]["accepted"]),
 		"fresh replay reproduces traces, observations and final state") and ok
 	var replay := _battle()
-	RoundLoop.begin_battle(replay.state, replay.combat)
+	replay.begin_battle()
 	var replay_trace := _run_commands(replay, commands)
 	ok = _check(replay_trace == first_trace
 		and _snapshot(replay) == first_snapshot,

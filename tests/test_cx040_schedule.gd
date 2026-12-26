@@ -1,7 +1,7 @@
 extends SceneTree
 
 
-class CountingCombat extends CombatContext:
+class CountingCombat extends RefCounted:
 	var calls: int = 0
 	var delta: int = 0
 
@@ -248,16 +248,16 @@ func _test_provider_call_timing() -> bool:
 	var a := _side(4, 9, true, [u1])
 	var b := _side(9, 2, false, [b1])
 	var st := _state([a, b])
-	RoundLoop.begin_battle(st, combat)
+	RoundLoop.begin_battle(st, combat.speed_contribution)
 	ok = _check(combat.calls == 2 and u1.movement_remaining == 6
 		and b1.movement_remaining == 5,
 		"begin_battle resolves one fresh provider per alive unit") and ok
 	var before := combat.calls
-	ok = _check(not RoundLoop.end_phase(st, combat) and combat.calls == before
+	ok = _check(not RoundLoop.end_phase(st, combat.speed_contribution) and combat.calls == before
 		and u1.movement_remaining == 6,
 		"side switch does not resolve providers") and ok
 	combat.calls = 0
-	ok = _check(RoundLoop.end_phase(st, combat) and combat.calls == 2
+	ok = _check(RoundLoop.end_phase(st, combat.speed_contribution) and combat.calls == 2
 		and u1.movement_remaining == 6 and b1.movement_remaining == 5,
 		"new round resolves one fresh provider per alive unit") and ok
 
@@ -266,9 +266,9 @@ func _test_provider_call_timing() -> bool:
 	var a2 := _side(4, 9, true, [u2])
 	var b2 := _side(9, 2, false, [e2])
 	var st2 := _state([a2, b2])
-	RoundLoop.begin_battle(st2, combat)
+	RoundLoop.begin_battle(st2, combat.speed_contribution)
 	combat.calls = 0
-	ok = _check(not RoundLoop.auto_end_phase_if_exhausted(st2, combat)
+	ok = _check(not RoundLoop.auto_end_phase_if_exhausted(st2, combat.speed_contribution)
 		and combat.calls == 0,
 		"auto early return does not resolve providers") and ok
 	return ok

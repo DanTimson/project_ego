@@ -102,7 +102,7 @@ func has_semantic(query: ModifierSemantic.Query) -> bool:
 	return semantics.has(int(query))
 
 
-func semantic_names() -> Array[String]:
+func semantic_names() -> Array:
 	return ModifierSemantic.names(semantics)
 
 

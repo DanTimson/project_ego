@@ -337,10 +337,18 @@ func _visible_units() -> Array[Combatant]:
 	return result
 
 
+static func _cell(position: Variant) -> Vector2i:
+	# Observation state carries offset positions as [col, row] arrays; command
+	# snapshots use Vector2i. Normalize both to the offset cell the adapter wants.
+	if position is Vector2i:
+		return position
+	return Vector2i(int(position[0]), int(position[1]))
+
+
 func _visual_position(unit: Combatant) -> Vector2i:
 	if visual_state.is_empty():
 		return session.unit_position(unit)
-	return visual_state.units[unit.instance_id].position
+	return _cell(visual_state.units[unit.instance_id].position)
 
 
 func _visual_life(unit: Combatant) -> int:
@@ -353,9 +361,10 @@ func _draw_beat() -> void:
 	if current_beat == null or current_beat.target == "":
 		return
 	var target: Dictionary = current_beat.state.units.get(current_beat.target, {})
-	if target.is_empty() or target.position.x < 0:
+	var target_cell := _cell(target.position)
+	if target.is_empty() or target_cell.x < 0:
 		return
-	var at := adapter.cell_to_pixel(target.position)
+	var at := adapter.cell_to_pixel(target_cell)
 	var label: String = BattleObservation.Kind.keys()[current_beat.kind].capitalize()
 	if current_beat.kind == BattleObservation.Kind.IMPACT:
 		label = "−%d" % current_beat.amount
@@ -370,7 +379,7 @@ func _visual_center(unit: Combatant) -> Vector2:
 	var destination := adapter.cell_to_pixel(_visual_position(unit))
 	if reduced_motion or unit.instance_id != motion_target or motion_from.is_empty():
 		return destination
-	var start := adapter.cell_to_pixel(motion_from.units[unit.instance_id].position)
+	var start := adapter.cell_to_pixel(_cell(motion_from.units[unit.instance_id].position))
 	return start.lerp(destination, clampf(motion_elapsed / motion_duration, 0, 1))
 
 

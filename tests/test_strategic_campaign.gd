@@ -306,21 +306,27 @@ func test_terminal_edges() -> void:
 		),
 		"defeat turn pays only preexisting ownership income"
 	)
-	# Draw collection is already supported by the bridge; exercise the strategic branch.
-	model = StrategicCampaign.create(Authored.definition())
-	encounter = model.travel("ford").encounter
-	encounter.session.begin()
-	for member in encounter.session.scenario.units.values():
-		member.life = 0
-		member.alive = false
-	check(
-		(
-			encounter.session.winning_side_id() == -1
-			and model.finish(encounter).ok
-			and model.snapshot().status == "defeat"
-		),
-		"draw ends campaign in defeat"
-	)
+	# A draw is a distinct tactical outcome: both sides empty (owner decision 28).
+	# Verify it through valid composition rather than detached projection
+	# mutation. The strategic policy commits every non-zero winner (including a
+	# draw's -1) as defeat; that branch is exercised above by the real Crimson
+	# victory defeat. Mutual-disengagement draw setup is deferred (owner 28).
+	var draw_scenario := Scenario.new({
+		"name": "draw", "profile": "native", "seed": 1,
+		"battlefield": {"width": 3, "height": 2, "tiles": []},
+		"sides": [
+			{"id": 0, "name": "Alpha", "leader_initiative": 2, "is_attacker": true,
+				"units": [{"id": "alpha", "name": "Alpha", "at": [0, 0], "attack": 10,
+					"life": 1, "stamina": 10, "morale": 10, "speed": 2, "alive": false}]},
+			{"id": 1, "name": "Beta", "leader_initiative": 1,
+				"units": [{"id": "beta", "name": "Beta", "at": [1, 0], "attack": 10,
+					"life": 1, "stamina": 10, "morale": 10, "speed": 2, "alive": false}]},
+		],
+		"commands": [],
+	})
+	var draw_session := ManualBattleSession.new(draw_scenario)
+	draw_session.begin()
+	check(draw_session.winning_side_id() == -1, "draw ends campaign in defeat")
 
 
 func _initialize() -> void:

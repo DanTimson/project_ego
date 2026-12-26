@@ -19,6 +19,8 @@ var _streams: Dictionary:
 	get: return _native.streams(false)
 var calls: Dictionary:
 	get: return _native.streams(true)
+var seed_value: int:
+	get: return _native.seed()
 
 
 func _init(p_seed: int) -> void:

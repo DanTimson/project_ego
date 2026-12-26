@@ -43,7 +43,76 @@ func _pairs_match(got: Array, want: Array) -> bool:
 			return false
 	return true
 
+func _test_vocabulary_and_modifier() -> void:
+	var parsed := ModifierSemantic.parse([
+		"morale.underflow_suppressed", "stamina.mutation_suppressed",
+		"morale.underflow_suppressed"])
+	_check(bool(parsed["ok"]) and parsed["semantics"] == [
+		ModifierSemantic.Query.STAMINA_MUTATION_SUPPRESSED,
+		ModifierSemantic.Query.MORALE_UNDERFLOW_SUPPRESSED],
+		"semantics validate, deduplicate, and use canonical order")
+	var native := Modifier.make(0, &"noop", Modifier.Hook.STAMINA, 0,
+		{"nested": {"value": 1}}, "", parsed["semantics"])
+	var clone := native.copy()
+	clone.semantics.clear()
+	clone.params["nested"]["value"] = 2
+	_check(native.semantics.size() == 2 and int(native.params["nested"]["value"]) == 1,
+		"Modifier copy has no mutable semantic or params alias")
+	_check(native.semantic_names() == ["stamina.mutation_suppressed",
+		"morale.underflow_suppressed"] and native.ability == 0,
+		"native semantic Modifier serializes deterministically without a source opcode")
+	_check(not bool(ModifierSemantic.parse(["plugin.opaque"])["ok"]),
+		"unknown semantic fails closed")
+
+
+func _test_bindings() -> void:
+	var arbitrary := ContentDb.load_pack("arbitrary", _write_pack("arbitrary", {
+		"18": {"handler": "noop", "semantics": [
+			"morale.underflow_suppressed", "stamina.mutation_suppressed",
+			"stamina.mutation_suppressed"]},
+		"19": {"handler": "noop"},
+		"38": {"handler": "noop", "semantics": ["plugin.opaque"]},
+	}), _registry(["noop"]))
+	_check(arbitrary.resolve_semantics(18) == [
+		ModifierSemantic.Query.STAMINA_MUTATION_SUPPRESSED,
+		ModifierSemantic.Query.MORALE_UNDERFLOW_SUPPRESSED],
+		"binding semantics parse independently from handler")
+	_check(arbitrary.resolve_semantics(19).is_empty(),
+		"numeric opcode with no metadata has no semantics")
+	_check(arbitrary.pack.binding(38) == null
+		and arbitrary.report.errors.any(func(error):
+			return "unknown modifier semantic" in String(error)),
+		"unknown binding semantic rejects the binding with a diagnostic")
+
+	var collision := ContentDb.load_pack("genesis", _write_pack("genesis", {
+		"18": {"handler": "noop"}, "19": {"handler": "noop"},
+		"38": {"handler": "noop"},
+	}), _registry(["noop"]), {}, "genesis")
+	_check(collision.resolve_semantics(18).is_empty()
+		and collision.resolve_semantics(19).is_empty()
+		and collision.resolve_semantics(38).is_empty(),
+		"pack id, compatibility, and numeric coincidence grant no semantics")
+
+	var legacy := ContentDb.load_pack("legacy", _write_pack("legacy", {
+		"18": {"handler": "noop", "hook": "STAMINA",
+			"semantics": ["stamina.mutation_suppressed"]},
+	}), _registry(["noop"]))
+	legacy.pack.tables = {
+		"unit": {1: {"index": 1, "Name": "Bound", "Abilityes": [1]}},
+		"unit_upg": {1: {"index": 1, "Name": "Legacy", "Upg Type": 18,
+			"Quantity": 0}},
+		"ability_num": {1: {"index": 1, "Number": 18, "Name": "Legacy"}},
+	}
+	var built := Roster.new(legacy).build("legacy:unit/1")
+	var runtime: Modifier = built.unit.modifiers[0]
+	_check(built.complete() and runtime.ability == 18
+		and runtime.has_semantic(ModifierSemantic.Query.STAMINA_MUTATION_SUPPRESSED),
+		"Roster propagates only explicit binding semantics to runtime Modifier")
+
+
 func _init() -> void:
+	_test_vocabulary_and_modifier()
+	_test_bindings()
 	var f := FileAccess.open(FIXTURE, FileAccess.READ)
 	if f == null:
 		push_error("fixture not found: %s" % FIXTURE)

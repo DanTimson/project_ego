@@ -57,11 +57,11 @@ static func parse(value: Variant) -> Dictionary:
 	return {"ok": true, "semantics": parsed, "reason": ""}
 
 
-static func names(values: Variant) -> Array[String]:
+static func names(values: Variant) -> Array:
 	var parsed := parse(values)
 	if not bool(parsed["ok"]):
 		return []
-	var out: Array[String] = []
+	var out: Array = []
 	for query in parsed["semantics"]:
 		out.append(String(NAMES[int(query)]))
 	return out

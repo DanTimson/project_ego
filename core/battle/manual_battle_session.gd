@@ -25,10 +25,12 @@ func begin() -> Dictionary:
 			"message": "scenario construction failed: %s" % detail,
 			"error": detail}
 	command_history.clear()
-	RoundLoop.begin_battle(scenario.state, scenario.combat)
-	scenario.emit("== %s (seed %d) ==" % [scenario.scenario_name, scenario.seed_value])
-	scenario.emit("-- round %d, side %d first --" % [
-		scenario.state.round_number, scenario.state.active_side])
+	var result: Dictionary = scenario.begin_battle()
+	if not bool(result.get("ok", false)):
+		var detail := String(result.get("error", "scenario construction failed"))
+		return {"ok": false,
+			"message": "scenario construction failed: %s" % detail,
+			"error": detail}
 	started = true
 	return {"ok": true, "message": scenario.log.back(),
 		"log": scenario.log.duplicate()}
@@ -39,7 +41,7 @@ func end() -> void:
 
 
 func active_side_id() -> int:
-	return scenario.state.active_side
+	return scenario.active_side()
 
 
 func side_name(side_id: int) -> String:
@@ -52,18 +54,18 @@ func living_units(side_id: int = -1) -> Array[Combatant]:
 	for side in scenario.state.sides:
 		if side_id >= 0 and side.id != side_id:
 			continue
-		out.append_array(side.living())
+		out.append_array(scenario.roster(side.id))
 	return out
 
 
 func selectable_units() -> Array[Combatant]:
 	if not started or battle_complete():
 		return []
-	return RoundLoop.activatable(scenario.state, scenario.state.active_side)
+	return scenario.roster(active_side_id(), true)
 
 
 func can_select(unit: Combatant) -> bool:
-	return unit != null and unit.alive and selectable_units().has(unit)
+	return unit != null and selectable_units().has(unit)
 
 
 func unit_position(unit: Combatant) -> Vector2i:
@@ -120,16 +122,13 @@ func unit_action_possible(unit: Combatant) -> bool:
 
 
 func battle_complete() -> bool:
-	return RoundLoop.battle_over(scenario.state)
+	return scenario.battle_over()
 
 
 func winning_side_id() -> int:
 	if not battle_complete():
 		return -1
-	for side in scenario.state.sides:
-		if not side.living().is_empty():
-			return side.id
-	return -1
+	return scenario.winning_side()
 
 
 ## Advisory legality. The result comes from Scenario's execution gate but does
@@ -157,11 +156,10 @@ func issue_command(command: Dictionary) -> Dictionary:
 
 
 ## Neutral presentation query used by inspection/tests. No formula is copied
-## here; it invokes Damage with this battle's explicit context.
+## here; the battle resolves its own providers.
 func current_attack(unit: Combatant,
 		kind: Combatant.AttackKind = Combatant.AttackKind.MELEE) -> float:
-	var result: Array = Damage.current_attack(unit, kind, scenario.combat)
-	return float(result[0])
+	return scenario.current_attack(unit, kind)
 
 
 func _session_refusal() -> String:

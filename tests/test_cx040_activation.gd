@@ -140,12 +140,15 @@ func _initialize() -> void:
 	tr = ActionPoints.rest(u)
 	ok = _check(u.stamina == 9 and String(tr.steps[0]["note"]) == "2 + 3 recovery",
 		"rest recovery") and ok
-	u = Combatant.new(); u.action_spent = true; u.movement_remaining = 0
+	var restricted := Scenario.new({"profile": "native", "sides": [
+		{"id": 0, "units": [{"id": "actor", "at": [0, 0], "statuses": [
+			{"id": "r", "duration": 1, "restrictions": ["MOVEMENT"]}]}]},
+		{"id": 1, "units": [{"id": "other", "at": [1, 0]}]}]})
+	u = restricted.units.actor
+	u.action_spent = true; u.movement_remaining = 0
 	ok = _check(ActionPoints.can_move(u) == ActionPoints.Refusal.ACTION_SPENT,
 		"action spent priority") and ok
 	u.action_spent = false
-	Statuses.apply(u, Status.from_dict({"id": "r", "duration": 1,
-		"restrictions": ["MOVEMENT"]}))
 	ok = _check(ActionPoints.can_move(u) == ActionPoints.Refusal.RESTRICTED,
 		"restricted before no movement") and ok
 	ok = _check(ActionPoints.round_inputs(u, 2).size() == 5, "round inputs packet") and ok

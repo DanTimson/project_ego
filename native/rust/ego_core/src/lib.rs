@@ -1,11 +1,18 @@
 #![forbid(unsafe_code)]
 
 pub mod activation;
+pub mod battle;
+pub mod bridge;
+pub mod combatant;
 pub mod command;
 pub mod grid;
+pub mod modifier;
 pub mod rng;
+pub mod rules;
 pub mod schedule;
 pub mod spatial;
+pub mod status;
+pub mod trace;
 
 pub const API: &str = "ego_core/1";
 pub const MAX_TILES: usize = 262144;

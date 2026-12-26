@@ -37,6 +37,7 @@ pub const OP_SHOOT: i64 = 3;
 pub const OP_REST: i64 = 4;
 pub const OP_ACTION: i64 = 5;
 pub const OP_END_PHASE: i64 = 6;
+pub const OP_EXTRA_TURN: i64 = 7;
 
 /// GD's missing-unit sentinel coordinate (`Battlefield._BIG`); request
 /// callers pass it when no unit position was found.
@@ -49,6 +50,7 @@ pub enum Op {
     Shoot,
     Rest,
     Action,
+    ExtraTurn,
     EndPhase,
 }
 
@@ -61,6 +63,7 @@ impl Op {
             "rest" => Some(Self::Rest),
             "action" => Some(Self::Action),
             "end_phase" => Some(Self::EndPhase),
+            "extra_turn" => Some(Self::ExtraTurn),
             _ => None,
         }
     }
@@ -73,6 +76,7 @@ impl Op {
             Self::Rest => OP_REST,
             Self::Action => OP_ACTION,
             Self::EndPhase => OP_END_PHASE,
+            Self::ExtraTurn => OP_EXTRA_TURN,
         }
     }
 }
@@ -487,6 +491,7 @@ pub fn preflight(
             )
         }
         Op::Rest => Ok(Decision::Accepted { op, plan: None }),
+        Op::ExtraTurn => Ok(Decision::Accepted { op, plan: None }),
         Op::EndPhase => Ok(Decision::Accepted { op, plan: None }),
         Op::Attack | Op::Shoot => {
             if !req.target_present {

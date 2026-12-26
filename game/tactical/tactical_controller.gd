@@ -265,8 +265,9 @@ func _action_command(target_id: String) -> Dictionary:
 
 
 func _has_drain_grant() -> bool:
-	return selected_unit != null and scenario.unit_catalogues.get(
-		selected_unit.instance_id, {}).has(DemoContent.ACTION_ID)
+	return selected_unit != null and scenario != null \
+		and scenario.has_unit_action(selected_unit.instance_id,
+			String(DemoContent.ACTION_ID))
 
 
 func enter_action_mode() -> void:

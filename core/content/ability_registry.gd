@@ -1,11 +1,11 @@
 class_name AbilityRegistry
 extends RefCounted
 
-## Handler name -> implementation. Handlers are ENGINE code, named not numbered.
-## The rules layer never branches on which pack is loaded: it asks the registry
-## for a handler name and calls it.
-
+## Content binding inventory. Native entries are not GDScript callables.
 var _handlers: Dictionary = {}
+
+func declare_native(name: StringName) -> void:
+	_handlers[name] = Callable()
 
 func register(name: StringName, fn: Callable) -> Error:
 	if _handlers.has(name):

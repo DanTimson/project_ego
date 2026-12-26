@@ -30,9 +30,9 @@ func _spec(provider: ScenarioContentProvider, profile: String = "native") -> Dic
 		"content": {"pack": provider.pack_id, "version": "v1"},
 		"battlefield": {"width": 3, "height": 2},
 		"sides": [
-			{"id": 0, "units": [{"id": "actor",
+			{"id": 0, "is_attacker": true, "leader_initiative": 1, "units": [{"id": "actor",
 				"def": "%s:unit/1" % provider.pack_id, "at": [0, 0]}]},
-			{"id": 1, "units": [{"id": "target",
+			{"id": 1, "leader_initiative": 0, "units": [{"id": "target",
 				"def": "%s:unit/2" % provider.pack_id, "at": [1, 0]}]},
 		], "commands": []}
 
@@ -54,6 +54,7 @@ func _test_provider_identity_and_isolation() -> void:
 	var two := _provider("two", {"definitions": [_novel(8)], "grants": {
 		"two:unit/1": [{"source_id": 8}]}})
 	var a := Scenario.new(_spec(one), null, one)
+	a.begin_battle()
 	var b := Scenario.new(_spec(two), null, two)
 	_check(a.catalogue.size() == 1 and a.catalogue.has(&"one:action/7"),
 		"injected provider supplies the visible production set", str(a.catalogue.keys()))
@@ -61,20 +62,22 @@ func _test_provider_identity_and_isolation() -> void:
 		"sequential providers cannot leak definitions")
 	_check(a.unit_catalogues["actor"].has(&"one:action/7"),
 		"resolved unit grant owns command availability")
-	a.cmd_action(a.units["target"], "one:action/7", a.units["actor"])
-	_check(a.log[-1].ends_with("action is not granted"),
+	a.cmd_end_phase()
+	var not_granted := a.cmd_action(a.units["target"], "one:action/7", a.units["actor"])
+	_check(not bool(not_granted["accepted"]) and String(not_granted["reason"]).ends_with("action is not granted"),
 		"command availability refuses a definition not granted to that unit")
 
 	var shared := one.compose_actions("genesis")
 	_check(shared["source_map"][59] == "crushing_blow"
-		and ActionRecipeResolver.resolve(shared["definitions"][&"crushing_blow"]).supported,
+		and shared["definitions"][&"crushing_blow"].id == &"crushing_blow",
 		"accepted shared binding retains canonical recipe identity")
 	var raw_dispatch := Scenario.new(_spec(one, "genesis"), null, one)
-	raw_dispatch.cmd_action(raw_dispatch.units["actor"], "59", raw_dispatch.units["target"])
-	_check(raw_dispatch.log[-1] == "unknown action '59'",
+	raw_dispatch.begin_battle()
+	var raw_refusal := raw_dispatch.cmd_action(raw_dispatch.units["actor"], "59", raw_dispatch.units["target"])
+	_check(not bool(raw_refusal["accepted"]) and String(raw_refusal["reason"]) == "unknown action '59'",
 		"raw source identity never dispatches a recipe")
 	_check(shared["source_map"][7] == "one:action/7"
-		and not ActionRecipeResolver.resolve(shared["definitions"][&"one:action/7"]).supported,
+		and not shared["definitions"][&"one:action/7"].has_declarative_recipe(),
 		"novel action is namespaced and valid without a recipe")
 	var other_same := _provider("other", {"definitions": [_novel(7)]})
 	_check(other_same.compose_actions("native")["source_map"][7] == "other:action/7",
@@ -132,11 +135,13 @@ func _test_strict_permissive() -> void:
 	var spec := _spec(provider)
 	spec["action_load_mode"] = "permissive"
 	var sc := Scenario.new(spec, null, provider)
-	sc.cmd_action(sc.units["actor"], "alpha:action/99", sc.units["target"])
-	_check(sc.log.any(func(line): return "unresolved action grant" in line),
-		"permissive unresolved invocation explicitly refuses", str(sc.log))
-	sc.cmd_rest(sc.units["target"])
-	_check(sc.units["target"].resting,
+	sc.begin_battle()
+	var unresolved := sc.cmd_action(sc.units["actor"], "alpha:action/99", sc.units["target"])
+	_check(not bool(unresolved["accepted"]) and "unresolved action grant" in String(unresolved["reason"]),
+		"permissive unresolved invocation explicitly refuses", String(unresolved["reason"]))
+	sc.cmd_end_phase()
+	var rest_result := sc.cmd_rest(sc.units["target"])
+	_check(bool(rest_result["accepted"]),
 		"permissive diagnostics preserve unrelated valid runtime operation")
 
 
@@ -221,12 +226,14 @@ func _test_malformed_legacy_action_quantities() -> void:
 				and permissive_sc.action_refusals["legacy-1"].has("shield_bash"),
 				"malformed legacy action Quantity remains unresolved action grant",
 				permissive_sc.construction_error)
-		permissive_sc.cmd_action(
+		permissive_sc.begin_battle()
+		var malformed_refusal := permissive_sc.cmd_action(
 				permissive_sc.units["legacy-1"], "shield_bash",
 				permissive_sc.units["dummy"])
-		_check(permissive_sc.log.any(
-				func(line): return "unresolved action grant" in line),
+		_check(not bool(malformed_refusal["accepted"])
+				and "unresolved action grant" in String(malformed_refusal["reason"]),
 				"malformed action grant refuses explicitly")
+		permissive_sc.cmd_end_phase()
 		permissive_sc.cmd_rest(permissive_sc.units["dummy"])
 		_check(permissive_sc.units["dummy"].resting,
 				"malformed action grant preserves unrelated permissive runtime")
@@ -238,12 +245,14 @@ func _test_provider_cx013_end_to_end() -> void:
 		{"source_id": 388, "overrides": {"magnitude": 4}},
 	]}})
 	var crushing := Scenario.new(_spec(provider, "genesis"), null, provider)
+	crushing.begin_battle()
 	var crushing_target: Combatant = crushing.units["target"]
 	crushing.cmd_action(crushing.units["actor"], "crushing_blow", crushing_target)
 	_check(crushing_target.life < crushing_target.life_base
 		and crushing.log.any(func(line): return "resolved plan [AttackOp]" in line),
 		"provider-composed Crushing Blow preserves CX-013 execution")
 	var shield := Scenario.new(_spec(provider, "genesis"), null, provider)
+	shield.begin_battle()
 	var shield_target: Combatant = shield.units["target"]
 	var before_life := shield_target.life
 	var before_stamina := shield_target.stamina
@@ -264,9 +273,10 @@ func _test_recipe_refusal_and_cl1() -> void:
 	var provider := _provider("alpha", {"definitions": [_novel(700)], "grants": {
 		"alpha:unit/1": [{"source_id": 700}]}})
 	var sc := Scenario.new(_spec(provider), null, provider)
-	sc.cmd_action(sc.units["actor"], "alpha:action/700", sc.units["target"])
-	_check(sc.log[-1] == "Actor(actor): action alpha:action/700 is known but unsupported",
-		"valid novel action gains no synthesized semantics", sc.log[-1])
+	sc.begin_battle()
+	var unsupported := sc.cmd_action(sc.units["actor"], "alpha:action/700", sc.units["target"])
+	_check(not bool(unsupported["accepted"]) and String(unsupported["reason"]) == "action alpha:action/700 is known but unsupported",
+		"valid novel action gains no synthesized semantics", String(unsupported["reason"]))
 	var parsed := Action.from_dict({"id": "x", "name": "X",
 		"suppresses_counterattack": true})
 	_check(not _has_property(parsed, &"suppresses_counterattack"),

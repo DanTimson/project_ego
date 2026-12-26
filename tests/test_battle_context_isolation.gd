@@ -2,21 +2,6 @@ extends SceneTree
 
 var failures := 0
 
-class NestedScenario extends Scenario:
-	var nested_query: Callable
-	var nested_attack: float
-	var nested_unit: Combatant
-
-	func _init(specification: Dictionary) -> void:
-		super(specification)
-
-	func environment(unit: Combatant) -> Array:
-		if nested_query.is_valid() and (nested_unit == null or nested_unit == unit):
-			var query := nested_query
-			nested_query = Callable()
-			nested_attack = query.call()
-		return super.environment(unit)
-
 
 func _battle_spec(bonus: int) -> Dictionary:
 	return {
@@ -36,24 +21,6 @@ func _battle_spec(bonus: int) -> Dictionary:
 	}
 
 
-func _test_nested_query() -> void:
-	var outer := NestedScenario.new(_battle_spec(2))
-	var inner := Scenario.new(_battle_spec(7))
-	var outer_session := ManualBattleSession.new(outer)
-	var inner_session := ManualBattleSession.new(inner)
-	if not outer_session.begin()["ok"] or not inner_session.begin()["ok"]:
-		push_error("Could not start synthetic sessions.")
-		quit(2)
-		return
-	var before := outer_session.current_attack(outer.units["actor"])
-	outer.nested_query = func() -> float:
-		return inner_session.current_attack(inner.units["actor"])
-	var after := outer_session.current_attack(outer.units["actor"])
-	var observed := [before, outer.nested_attack, after]
-	print("Nested attack values: ", observed)
-	_check(observed == [12.0, 17.0, 12.0], "nested inspection retains outer providers")
-
-
 func _check(ok: bool, message: String) -> void:
 	print("%s: %s" % ["PASS" if ok else "FAIL", message])
 	if not ok:
@@ -71,8 +38,31 @@ func _snapshot(battle: Scenario) -> Dictionary:
 		"error": battle.runtime_error}
 
 
-func _test_nested_refusal() -> void:
-	var outer := NestedScenario.new(_battle_spec(2))
+func _test_interleaved_provider_isolation() -> void:
+	# Two independent battles with different providers. Interleaved inspection
+	# must retain each battle's own provider values; no nested callback
+	# reentrancy is required (owner decision 2).
+	var outer := Scenario.new(_battle_spec(2))
+	var inner := Scenario.new(_battle_spec(7))
+	var outer_session := ManualBattleSession.new(outer)
+	var inner_session := ManualBattleSession.new(inner)
+	_check(outer_session.begin().ok and inner_session.begin().ok,
+		"synthetic sessions begin")
+	var before_outer := _snapshot(outer)
+	var before_inner := _snapshot(inner)
+	var first := outer_session.current_attack(outer.units["actor"])
+	var second := inner_session.current_attack(inner.units["actor"])
+	var third := outer_session.current_attack(outer.units["actor"])
+	print("Interleaved attack values: ", [first, second, third])
+	_check([first, second, third] == [12.0, 17.0, 12.0],
+		"interleaved inspection retains each battle's providers")
+	_check(_snapshot(outer) == before_outer and _snapshot(inner) == before_inner,
+		"inspection preserves both combat states and RNG counters")
+
+
+func _test_interleaved_refusal() -> void:
+	# A refused command in one battle is inert and leaves the sibling untouched.
+	var outer := Scenario.new(_battle_spec(2))
 	var inner := Scenario.new(_battle_spec(7))
 	var a := ManualBattleSession.new(outer)
 	var b := ManualBattleSession.new(inner)
@@ -80,15 +70,13 @@ func _test_nested_refusal() -> void:
 	b.begin()
 	var before_a := _snapshot(outer)
 	var before_b := _snapshot(inner)
-	outer.nested_query = func() -> float:
-		var result := b.issue_command({"op": "attack", "unit": "missing", "target": "enemy"})
-		_check(not result.accepted and not result.state_changed and result.events.is_empty(),
-			"nested command is refused without events")
-		return b.current_attack(inner.units["actor"])
-	_check(a.current_attack(outer.units["actor"]) == 12,
-		"outer providers survive nested refusal")
+	var result := b.issue_command({"op": "attack", "unit": "missing", "target": "enemy"})
+	_check(not result.accepted and not result.state_changed and result.events.is_empty(),
+		"refused command is inert and emits no events")
+	_check(a.current_attack(outer.units["actor"]) == 12.0,
+		"outer providers survive sibling refusal")
 	_check(_snapshot(outer) == before_a and _snapshot(inner) == before_b,
-		"nested refusal and queries preserve both combat states and RNG counters")
+		"sibling refusal preserves both combat states and RNG counters")
 
 
 func _fatal_spec() -> Dictionary:
@@ -98,27 +86,28 @@ func _fatal_spec() -> Dictionary:
 	return specification
 
 
-func _test_nested_fatal_retaliation() -> void:
-	var outer := NestedScenario.new(_fatal_spec())
+func _test_fatal_isolation() -> void:
+	# A fatal exchange in one battle never leaks into a sibling battle; each
+	# battle records exactly its own fatal event.
+	var outer := Scenario.new(_fatal_spec())
 	var inner := Scenario.new(_fatal_spec())
 	var a := ManualBattleSession.new(outer)
 	var b := ManualBattleSession.new(inner)
 	a.begin()
 	b.begin()
 	var command := {"op": "attack", "unit": "actor", "target": "enemy"}
-	var after_b := {}
-	outer.nested_unit = outer.units["actor"]
-	outer.nested_query = func() -> float:
-		var before_a := _snapshot(outer)
-		var result := b.issue_command(command)
-		_check(result.accepted and not result.errored,
-			"inner fatal retaliation completes during outer attack lookup")
-		_check(_snapshot(outer) == before_a,
-			"inner fatal exchange sends no events or mutations to outer battle")
-		after_b.merge(_snapshot(inner))
-		return 0.0
-	var result := a.issue_command(command)
-	_check(result.accepted and not result.errored, "outer exchange completes after nested fatal")
+	var before_outer := _snapshot(outer)
+	var inner_result := b.issue_command(command)
+	_check(inner_result.accepted and not inner_result.errored,
+		"inner fatal exchange completes")
+	_check(_snapshot(outer) == before_outer,
+		"inner fatal exchange sends no events or mutations to outer battle")
+	var before_inner := _snapshot(inner)
+	var outer_result := a.issue_command(command)
+	_check(outer_result.accepted and not outer_result.errored,
+		"outer exchange completes after sibling fatal")
+	_check(_snapshot(inner) == before_inner,
+		"outer fatal exchange leaves completed inner battle and RNG untouched")
 	for battle in [outer, inner]:
 		var victim: Combatant = battle.units["actor"]
 		_check(not victim.alive and victim.life == 0 and not battle.field.has_unit(victim),
@@ -128,11 +117,12 @@ func _test_nested_fatal_retaliation() -> void:
 			if "death_started" in line:
 				fatal_count += 1
 		_check(fatal_count == 1, "each battle records exactly its own fatal event")
-	_check(_snapshot(inner) == after_b,
-		"outer fatal retaliation leaves completed inner battle and RNG untouched")
 
 
 func _test_provider_eligibility() -> void:
+	# A provider (aura stamina.mutation_suppressed semantic) grants eligibility
+	# for a stamina-cost action even at low stamina; a battle composed without
+	# that provider refuses the same action. Both states are spec-composed.
 	var specification := _battle_spec(0)
 	specification.actions = [{"id": "shield_bash", "target": 1,
 		"cost_stamina": 5, "magnitude": 1, "consumes_action": true}]
@@ -153,24 +143,46 @@ func _test_provider_eligibility() -> void:
 		"execution agrees with provider-dependent query at equal state")
 	_check(battle.units["actor"].stamina == 1, "execution uses same suppression for payment")
 
-	# The provider is live: removing its source changes both decisions immediately.
-	var fresh := Scenario.new(specification)
+	# The provider is composed, not removed: a battle without the suppression
+	# aura refuses the same action and leaves state and RNG untouched.
+	var unsuppressed := _battle_spec(0)
+	unsuppressed.actions = [{"id": "shield_bash", "target": 1,
+		"cost_stamina": 5, "magnitude": 1, "consumes_action": true}]
+	var unsuppressed_actor: Dictionary = unsuppressed.sides[0].units[0]
+	unsuppressed_actor.stamina = 1
+	unsuppressed_actor.auras = []
+	var fresh := Scenario.new(unsuppressed)
 	var fresh_session := ManualBattleSession.new(fresh)
 	fresh_session.begin()
-	_check(fresh_session.query_command(command).accepted, "live provider initially grants eligibility")
-	fresh.auras_by_source.clear()
-	before = _snapshot(fresh)
+	var fresh_before := _snapshot(fresh)
 	query = fresh_session.query_command(command)
 	result = fresh_session.issue_command(command)
 	_check(not query.accepted and not result.accepted and query.reason == result.reason,
-		"execution rechecks after provider removal and agrees with current query")
-	_check(_snapshot(fresh) == before,
+		"execution rechecks without provider and agrees with current query")
+	_check(_snapshot(fresh) == fresh_before,
 		"refused provider-dependent action leaves state and RNG untouched")
 
 
+func _test_provider_transition() -> void:
+	var spec := _battle_spec(7)
+	var units: Array = spec.sides[0].units
+	var aura: Dictionary = units[0].auras.pop_back()
+	aura.scope = "ADJACENT"
+	units.append({"id": "source", "at": [0, 1], "speed": 4, "auras": [aura]})
+	var battle := Scenario.new(spec)
+	var session := ManualBattleSession.new(battle)
+	_check(session.begin().ok, "transition session begins")
+	var actor: Combatant = battle.units.actor
+	_check(session.current_attack(actor) == 17.0, "adjacent source contributes")
+	var result := session.issue_command({"op": "move", "unit": "source", "to": [2, 1]})
+	_check(result.accepted and actor == battle.units.actor and session.current_attack(actor) == 10.0,
+		"moving the source changes the live preview on the same actor")
+
+
 func _initialize() -> void:
-	_test_nested_query()
-	_test_nested_refusal()
-	_test_nested_fatal_retaliation()
+	_test_provider_transition()
+	_test_interleaved_provider_isolation()
+	_test_interleaved_refusal()
+	_test_fatal_isolation()
 	_test_provider_eligibility()
 	quit(0 if failures == 0 else 1)

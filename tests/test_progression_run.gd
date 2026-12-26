@@ -72,6 +72,25 @@ func _genesis() -> void:
 		"independent limits and automatic upgrade")
 
 
+func _policy_parity() -> void:
+	var run := Run.new()
+	check(run.start("genesis", Run.Profile.defaults()).ok and run.fight().ok,
+		"policy parity setup")
+	var session: ManualBattleSession = run.session()
+	var side := session.active_side_id()
+	var before := session.scenario.final_state()
+	var native_choice: Dictionary = session.scenario.ai_choose_command(side)
+	check(before == session.scenario.final_state(),
+		"native single-choice query does not mutate")
+	var expected: Dictionary = native_choice if not native_choice.is_empty() \
+		else {"op": "end_phase"}
+	var orders: int = run._journal.size()
+	var stepped := run.step()
+	check(stepped.ok and run._journal.size() == orders + 1 \
+		and run._journal.back() == ["issue", expected],
+		"progression caller forwards the native command")
+
+
 func _transaction_retry() -> void:
 	var run := Run.new()
 	if not run.start("genesis", Run.Profile.defaults()).ok or not run.fight().ok:
@@ -107,6 +126,7 @@ func _init() -> void:
 	var denied := Run.new().start("nh", unsupported)
 	check(not denied.ok and denied.error.contains("no medal capability"), "unsupported NH medal policy")
 	if FileAccess.file_exists("res://packs/genesis/data/unit.json"):
+		_policy_parity()
 		_genesis()
 		_transaction_retry()
 		for route in ["specialize", "promote"]:

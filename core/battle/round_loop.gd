@@ -93,7 +93,7 @@ static func _pack_state_base(state: BattleState) -> Dictionary:
 	return {"meta": meta, "cells": cells, "activations": activations, "flags": flags}
 
 
-static func _pack_round_inputs(state: BattleState, combat: CombatContext,
+static func _pack_round_inputs(state: BattleState, speed_provider: Callable,
 		with_refresh: bool) -> PackedInt64Array:
 	var inputs := PackedInt64Array()
 	for item in state.sides:
@@ -101,7 +101,7 @@ static func _pack_round_inputs(state: BattleState, combat: CombatContext,
 		for entry in side.units:
 			var unit: Combatant = entry
 			if with_refresh and unit.alive:
-				var contribution: int = combat.speed_contribution(unit) if combat != null else 0
+				var contribution: int = speed_provider.call(unit) if speed_provider.is_valid() else 0
 				inputs.append_array(ActionPoints.round_inputs(unit, contribution))
 			else:
 				for _i in 5:
@@ -109,10 +109,10 @@ static func _pack_round_inputs(state: BattleState, combat: CombatContext,
 	return inputs
 
 
-static func _pack_state(state: BattleState, combat: CombatContext,
+static func _pack_state(state: BattleState, speed_provider: Callable,
 		with_refresh: bool = true) -> Dictionary:
 	var packed := _pack_state_base(state)
-	packed["inputs"] = _pack_round_inputs(state, combat, with_refresh)
+	packed["inputs"] = _pack_round_inputs(state, speed_provider, with_refresh)
 	return packed
 
 
@@ -127,15 +127,15 @@ static func _pack_units(roster: Array) -> Dictionary:
 	return {"activations": activations, "flags": flags}
 
 
-static func begin_battle(state: BattleState, combat: CombatContext = null) -> void:
-	var packed := _pack_state(state, combat)
+static func begin_battle(state: BattleState, speed_provider: Callable = Callable()) -> void:
+	var packed := _pack_state(state, speed_provider)
 	NativeReply.require(state._native.begin_battle(packed["meta"], packed["cells"],
 		packed["activations"], packed["flags"], packed["inputs"]))
 	state.log.append("round %d begins, side %d first" % [state.round_number, state.active_side])
 
 
-static func begin_new_round(state: BattleState, combat: CombatContext = null) -> void:
-	var packed := _pack_state(state, combat)
+static func begin_new_round(state: BattleState, speed_provider: Callable = Callable()) -> void:
+	var packed := _pack_state(state, speed_provider)
 	NativeReply.require(state._native.begin_new_round(packed["meta"], packed["cells"],
 		packed["activations"], packed["flags"], packed["inputs"]))
 	state.log.append("round %d begins, side %d first" % [state.round_number, state.active_side])
@@ -175,13 +175,13 @@ static func phase_done(state: BattleState, side_id: int) -> bool:
 ## ran out of units stayed active until the driver passed for it.
 ##
 ## Returns true when a new round started, matching `end_phase`.
-static func auto_end_phase_if_exhausted(state: BattleState, combat: CombatContext = null) -> bool:
+static func auto_end_phase_if_exhausted(state: BattleState, speed_provider: Callable = Callable()) -> bool:
 	var base := _pack_state_base(state)
 	var plan: Dictionary = NativeReply.require(state._native.auto_end_phase_plan(
 		base["meta"], base["cells"], base["activations"], base["flags"]))
 	if not bool(plan["should_end"]):
 		return false
-	var inputs := _pack_round_inputs(state, combat, bool(plan["new_round"]))
+	var inputs := _pack_round_inputs(state, speed_provider, bool(plan["new_round"]))
 	var outcome: Dictionary = NativeReply.require(state._native.auto_end_phase_if_exhausted(
 		base["meta"], base["cells"], base["activations"], base["flags"], inputs))
 	if not bool(outcome["ended"]):
@@ -193,11 +193,11 @@ static func auto_end_phase_if_exhausted(state: BattleState, combat: CombatContex
 	return bool(outcome["new_round"])
 
 
-static func end_phase(state: BattleState, combat: CombatContext = null) -> bool:
+static func end_phase(state: BattleState, speed_provider: Callable = Callable()) -> bool:
 	var base := _pack_state_base(state)
 	var plan: bool = bool(NativeReply.require(state._native.end_phase_plan(
 		base["meta"], base["cells"], base["activations"], base["flags"])))
-	var inputs := _pack_round_inputs(state, combat, plan)
+	var inputs := _pack_round_inputs(state, speed_provider, plan)
 	var outcome: Dictionary = NativeReply.require(state._native.end_phase(
 		base["meta"], base["cells"], base["activations"], base["flags"], inputs))
 	var new_round := bool(outcome["new_round"])

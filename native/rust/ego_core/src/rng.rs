@@ -74,20 +74,111 @@ impl Named {
         Ok(i64::from(state) % x)
     }
 
+    pub fn seed(&self) -> u32 {
+        self.seed
+    }
+
     pub fn streams(&self) -> Vec<(&str, u32, i64)> {
         self.streams
             .iter()
             .map(|stream| (stream.name.as_str(), stream.state, stream.calls))
             .collect()
     }
+
+    /// Detached capture of every initialized stream plus the original seed, so a
+    /// battle snapshot can rebuild the identical generator (owner decision 6).
+    pub fn snapshot(&self) -> NamedSnapshot {
+        NamedSnapshot {
+            seed: self.seed,
+            streams: self
+                .streams
+                .iter()
+                .map(|stream| NamedStreamSnapshot {
+                    name: stream.name.clone(),
+                    state: stream.state,
+                    calls: stream.calls,
+                })
+                .collect(),
+        }
+    }
+
+    /// Rebuild the generator from a snapshot. Validates limits and stream
+    /// identity; a failed restore leaves the generator untouched.
+    pub fn restore(&mut self, snapshot: NamedSnapshot) -> Result<()> {
+        if snapshot.streams.len() > MAX_STREAMS {
+            return Err(Error::Limit);
+        }
+        let mut streams = Vec::with_capacity(snapshot.streams.len());
+        let mut names: Vec<String> = Vec::with_capacity(snapshot.streams.len());
+        for stream in snapshot.streams {
+            if stream.name.len() > MAX_TEXT {
+                return Err(Error::Limit);
+            }
+            if stream.calls < 0 {
+                return Err(Error::InvalidSnapshot);
+            }
+            if names.contains(&stream.name) {
+                return Err(Error::InvalidSnapshot);
+            }
+            names.push(stream.name.clone());
+            streams.push(NamedStream {
+                name: stream.name,
+                state: stream.state,
+                calls: stream.calls,
+            });
+        }
+        self.seed = snapshot.seed;
+        self.streams = streams;
+        Ok(())
+    }
+}
+
+/// Detached capture of a named-stream generator.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NamedSnapshot {
+    pub seed: u32,
+    pub streams: Vec<NamedStreamSnapshot>,
+}
+
+/// One named stream's state and call count.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NamedStreamSnapshot {
+    pub name: String,
+    pub state: u32,
+    pub calls: i64,
+}
+
+/// One recorded legacy draw at the consumption seam.
+///
+/// Mirrors the public `LegacyRng.trace` entry shape exactly: `consumer` is
+/// `"below"` (weighted selection records through its bounded draw), `bound` is
+/// the requested bound (weighted total), `value` the returned draw, and the
+/// state/call/epoch capture brackets the draw.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LegacyTraceEntry {
+    pub consumer: String,
+    pub bound: i64,
+    pub state_before: u32,
+    pub state_after: u32,
+    pub advances: i64,
+    pub value: i64,
+    pub epoch: String,
 }
 
 /// Legacy shared-state MSVC CRT RNG with the decimal-extension bounded adapter.
+///
+/// When tracing is enabled, every bounded draw records its roll, state, call
+/// delta, epoch and order at the actual consumption seam. The trace is part of
+/// the generator state for cloning, while `snapshot()` keeps the public
+/// `{state, calls, epoch}` shape and `restore()` preserves the accumulated
+/// trace (matching the GDScript facade).
 #[derive(Clone)]
 pub struct Legacy {
     state: u32,
     calls: i64,
     epoch: String,
+    tracing: bool,
+    trace: Vec<LegacyTraceEntry>,
 }
 
 impl Legacy {
@@ -96,6 +187,8 @@ impl Legacy {
             state: seed as u32,
             calls: 0,
             epoch: "unseeded".to_string(),
+            tracing: false,
+            trace: Vec::new(),
         }
     }
 
@@ -117,6 +210,84 @@ impl Legacy {
         self.state = snap.state;
         self.calls = snap.calls;
         self.epoch = snap.epoch;
+        Ok(())
+    }
+
+    /// Enable or disable per-roll trace recording. Enabling never clears
+    /// entries already recorded; disabling keeps them readable.
+    pub fn enable_trace(&mut self, on: bool) {
+        self.tracing = on;
+    }
+
+    pub fn tracing(&self) -> bool {
+        self.tracing
+    }
+
+    /// Cheap pre-call checkpoint (no trace copy): the trace only grows during a
+    /// call, so its length plus scalar state restores the exact previous value.
+    pub(crate) fn rollback_checkpoint(&self) -> (u32, i64, String, bool, usize) {
+        (
+            self.state,
+            self.calls,
+            self.epoch.clone(),
+            self.tracing,
+            self.trace.len(),
+        )
+    }
+
+    pub(crate) fn restore_rollback(&mut self, checkpoint: (u32, i64, String, bool, usize)) {
+        let (state, calls, epoch, tracing, trace_len) = checkpoint;
+        self.state = state;
+        self.calls = calls;
+        self.epoch = epoch;
+        self.tracing = tracing;
+        if self.trace.len() > trace_len {
+            self.trace.truncate(trace_len);
+        }
+    }
+
+    /// Update a detached reader of this battle's append-only stream.
+    pub fn project_into(&self, reader: &mut Self, cursor: usize) -> usize {
+        let prefix = cursor.min(self.trace.len()).min(reader.trace.len());
+        reader.trace.truncate(prefix);
+        reader.trace.extend_from_slice(&self.trace[prefix..]);
+        reader.state = self.state;
+        reader.calls = self.calls;
+        reader.epoch.clone_from(&self.epoch);
+        reader.tracing = self.tracing;
+        self.trace.len()
+    }
+
+    pub fn trace(&self) -> &[LegacyTraceEntry] {
+        &self.trace
+    }
+
+    /// Rebuild the generator including tracing state and accumulated trace,
+    /// used by full battle snapshot restore. A failed restore leaves all
+    /// fields untouched.
+    pub fn restore_capture(
+        &mut self,
+        snap: Snapshot,
+        tracing: bool,
+        trace: Vec<LegacyTraceEntry>,
+    ) -> Result<()> {
+        if snap.calls < 0 {
+            return Err(Error::InvalidSnapshot);
+        }
+        if snap.epoch.len() > MAX_TEXT {
+            return Err(Error::Limit);
+        }
+        for entry in &trace {
+            if entry.consumer.len() > MAX_TEXT || entry.epoch.len() > MAX_TEXT || entry.advances < 0
+            {
+                return Err(Error::InvalidSnapshot);
+            }
+        }
+        self.state = snap.state;
+        self.calls = snap.calls;
+        self.epoch = snap.epoch;
+        self.tracing = tracing;
+        self.trace = trace;
         Ok(())
     }
 
@@ -162,6 +333,8 @@ impl Legacy {
         if bound == 0 {
             return Ok(0);
         }
+        let before_state = self.state;
+        let before_calls = self.calls;
         let mut state = self.state;
         let mut calls = self.calls;
         let mut value = Self::next_local(&mut state, &mut calls)?;
@@ -174,6 +347,17 @@ impl Legacy {
         let result = value % bound;
         self.state = state;
         self.calls = calls;
+        if self.tracing {
+            self.trace.push(LegacyTraceEntry {
+                consumer: "below".to_string(),
+                bound,
+                state_before: before_state,
+                state_after: state,
+                advances: calls - before_calls,
+                value: result,
+                epoch: self.epoch.clone(),
+            });
+        }
         Ok(result)
     }
 

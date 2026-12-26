@@ -167,28 +167,3 @@ func _validate_genesis_configuration() -> void:
 		definition["content_id"] = String(canonical_id)
 		definition["definition_id"] = source_record
 		_resolved[tier] = definition
-
-
-static func _has_marker(unit: Combatant) -> bool:
-	for effect in unit.statuses:
-		for modifier in effect.modifiers:
-			if int(modifier.ability) == GENESIS_REPLACEMENT_MARKER:
-				return true
-	return false
-
-
-func decision_for(unit: Combatant) -> Dictionary:
-	if profile != PROFILE_GENESIS or not _has_marker(unit):
-		return {"status": "not_applicable"}
-	var tier := int(unit.original_definition.get("tier", unit.tier))
-	var source_record := source_record_for_tier(tier)
-	if source_record < 0:
-		return {"status": "unresolved",
-			"error": "Genesis death replacement requires original tier 1..4"}
-	if not _resolved.has(tier):
-		return {"status": "unresolved",
-			"error": "Genesis replacement source record %d for tier %d is unresolved"
-				% [source_record, tier],
-			"tier": tier, "source_record": source_record}
-	return {"status": "resolved", "definition": _resolved[tier].duplicate(true),
-		"definition_id": source_record, "tier": tier}

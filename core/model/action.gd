@@ -30,26 +30,6 @@ enum Target {
 	NONE,
 }
 
-## Why an action is unavailable. Distinct values because the UI must say which
-## and the AI must know whether waiting would help.
-enum Refusal {
-	OK,
-	NO_STAMINA,
-	NO_AMMO,
-	ACTION_SPENT,
-	EXHAUSTED,
-	NO_LEGAL_TARGET,
-}
-
-const REFUSAL_TEXT: Dictionary = {
-	Refusal.OK: "ok",
-	Refusal.NO_STAMINA: "not enough stamina",
-	Refusal.NO_AMMO: "not enough ammo",
-	Refusal.ACTION_SPENT: "already acted this round",
-	Refusal.EXHAUSTED: "forced to rest at 0 stamina",
-	Refusal.NO_LEGAL_TARGET: "no legal target",
-}
-
 var id: StringName
 var name: String
 ## Original/source ability identity retained only at the content boundary.
@@ -108,67 +88,6 @@ func declarative_recipe() -> Dictionary:
 	return _declarative_recipe.duplicate(true)
 
 
-func resolved_stamina() -> int:
-	return cost_stamina + (1 if attack_surcharge else 0)
-
-
-func resolved_consumes_action(actor: Combatant) -> bool:
-	if not consumes_action:
-		return false
-	for s in free_action_for:
-		if actor.has_subtype(s):
-			return false
-	return true
-
-
-## Decidable from the actor alone. Target legality belongs to the battle layer,
-## which knows what is adjacent and what is dead.
-func availability(actor: Combatant,
-		semantic_suppression_effective: bool = false) -> Refusal:
-	var stamina_suppressed := (semantic_suppression_effective
-		or actor.has_modifier_semantic(ModifierSemantic.Query.STAMINA_MUTATION_SUPPRESSED) or actor.has_flag(&"Неутомимый"))
-	if actor.action_spent and resolved_consumes_action(actor):
-		return Refusal.ACTION_SPENT
-	# At 0 stamina the unit is forced to Rest — «в свой следующий ход
-	# принудительно выполняет команду Отдых» — so nothing else is available.
-	if actor.stamina <= 0 and not stamina_suppressed:
-		return Refusal.EXHAUSTED
-	var need: int = resolved_stamina()
-	if need > 0 and not stamina_suppressed and actor.stamina < need:
-		return Refusal.NO_STAMINA
-	if cost_ammo > 0 and actor.ammo < cost_ammo:
-		return Refusal.NO_AMMO
-	return Refusal.OK
-
-
-func is_available(actor: Combatant,
-		semantic_suppression_effective: bool = false) -> bool:
-	return availability(actor, semantic_suppression_effective) == Refusal.OK
-
-
-func pay(actor: Combatant,
-		semantic_suppression_effective: bool = false) -> Trace:
-	var t := Trace.new("%s.action_stamina_cost" % actor.name)
-	var stamina_suppressed := (semantic_suppression_effective
-		or actor.has_modifier_semantic(ModifierSemantic.Query.STAMINA_MUTATION_SUPPRESSED) or actor.has_flag(&"Неутомимый"))
-	var requested := resolved_stamina()
-	t.base = float(actor.stamina)
-	if requested > 0 and stamina_suppressed:
-		t.step("stamina.mutation_suppressed", t.base, t.base,
-			"requested action stamina cost %d" % requested)
-	elif requested > 0:
-		actor.stamina = maxi(0, actor.stamina - requested)
-		t.step("action stamina mutation", t.base, float(actor.stamina),
-			"resolved action cost")
-	actor.ammo = maxi(0, actor.ammo - cost_ammo)
-	if resolved_consumes_action(actor):
-		actor.action_spent = true
-	t.result = float(actor.stamina)
-	return t
-
-
-## Build from one already composed definition dictionary. Production enumeration
-## belongs to the injected content provider, never to this model class.
 static func canonical_id_for_source(source_id: int,
 		definitions: Dictionary) -> StringName:
 	## Explicit content/import-boundary lookup; there is no model-global default.

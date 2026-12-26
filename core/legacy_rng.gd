@@ -31,9 +31,10 @@ var calls: int:
 	get: return snapshot().calls
 var epoch: String:
 	get: return snapshot().epoch
-var trace: Array = []
+## Per-roll trace recorded natively at the actual consumption seam.
+var trace: Array:
+	get: return _native.trace()
 var _native := EgoLegacy.new()
-var _tracing := false
 
 
 func _init(p_seed: int = 1) -> void:
@@ -48,21 +49,8 @@ func next_u15() -> int:
 	return NativeReply.require(_native.next_u15())
 
 
-func _record(before: Dictionary, bound: int, result: int) -> void:
-	var after := snapshot()
-	trace.append({
-		"epoch": after.epoch, "consumer": "below", "bound": bound,
-		"state_before": before.state, "state_after": after.state,
-		"advances": after.calls - before.calls, "value": result,
-	})
-
-
 func below(bound: int) -> int:
-	var before := snapshot() if _tracing else {}
-	var result: int = NativeReply.require(_native.below(bound))
-	if _tracing and bound != 0:
-		_record(before, bound, result)
-	return result
+	return NativeReply.require(_native.below(bound))
 
 
 func roll(x: int, _stream: StringName = &"") -> int:
@@ -78,14 +66,11 @@ func weighted(values: Array, weights: Array, remove_selected: bool = false) -> A
 		if not (w is int or (w is float and is_finite(w) and w == int(w))):
 			push_error("invalid weight")
 			return [null, weights]
-	var before := snapshot() if _tracing else {}
 	var reply := _native.weighted(PackedInt64Array(weights))
 	if not reply.ok:
 		push_error("weighted selection refused: %s" % reply.error)
 		return [null, weights]
 	var choice: Dictionary = reply.value
-	if _tracing:
-		_record(before, choice.total, choice.rolled)
 	var selected: Variant = values[choice.index]
 	var out: Array = weights.duplicate()
 	if remove_selected and selected != null:
@@ -103,7 +88,11 @@ func seed_strategic_turn(map_seed: int, strategic_turn: int) -> void:
 
 
 func enable_trace(on: bool = true) -> void:
-	_tracing = on
+	_native.enable_trace(on)
+
+
+func is_tracing() -> bool:
+	return _native.is_tracing()
 
 
 func snapshot() -> Dictionary:

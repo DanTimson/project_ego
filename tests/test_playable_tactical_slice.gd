@@ -203,36 +203,59 @@ func _run() -> void:
 	_check(not bool(inactive_result["accepted"])
 		and String(inactive_result["reason"]).contains("active side"),
 		"inactive-side actor is refused authoritatively")
-	var spent: Combatant = refusal_session.scenario.units["azure-vanguard-01"]
-	spent.action_spent = true
-	var spent_result := refusal_session.issue_command({
-		"op": "attack", "unit": spent.instance_id,
-		"target": inactive.instance_id,
+
+	# Authoritative state is installed through the native composition spec or
+	# real native commands, never by mutating detached projections
+	# (owner decision 3). A real melee spends the actor, then a follow-up is
+	# refused by the same authoritative gate.
+	var spent_session := _fresh_session()
+	var spent_actor: Combatant = spent_session.scenario.units["azure-vanguard-01"]
+	var spent_target: Combatant = spent_session.scenario.units["crimson-guard-42"]
+	var spend := spent_session.issue_command({
+		"op": "attack", "unit": spent_actor.instance_id,
+		"target": spent_target.instance_id,
 	})
-	_check(not bool(spent_result["accepted"])
+	var spent_result := spent_session.issue_command({
+		"op": "attack", "unit": spent_actor.instance_id,
+		"target": spent_target.instance_id,
+	})
+	_check(bool(spend["accepted"]) and not bool(spent_result["accepted"])
 		and String(spent_result["reason"]).contains("already acted"),
 		"spent actor is refused authoritatively")
-	spent.action_spent = false
-	spent.alive = false
-	var dead_actor_result := refusal_session.issue_command({
-		"op": "move", "unit": spent.instance_id, "to": [2, 1],
+
+	var dead_actor_spec := _scenario_spec()
+	dead_actor_spec.sides[0].units[0].alive = false
+	dead_actor_spec.sides[0].units[0].life = 0
+	var dead_actor_session := ManualBattleSession.new(Scenario.new(dead_actor_spec))
+	dead_actor_session.begin()
+	var dead_actor: Combatant = dead_actor_session.scenario.units["azure-vanguard-01"]
+	var dead_actor_result := dead_actor_session.issue_command({
+		"op": "move", "unit": dead_actor.instance_id, "to": [2, 1],
 	})
 	_check(not bool(dead_actor_result["accepted"])
 		and String(dead_actor_result["reason"]).contains("down"),
 		"dead actor is refused authoritatively")
-	spent.alive = true
-	inactive.alive = false
-	var dead_target_result := refusal_session.issue_command({
-		"op": "attack", "unit": spent.instance_id, "target": inactive.instance_id,
+
+	var dead_target_spec := _scenario_spec()
+	dead_target_spec.sides[1].units[0].alive = false
+	dead_target_spec.sides[1].units[0].life = 0
+	var dead_target_session := ManualBattleSession.new(Scenario.new(dead_target_spec))
+	dead_target_session.begin()
+	var dead_target: Combatant = dead_target_session.scenario.units["crimson-guard-42"]
+	var dead_target_result := dead_target_session.issue_command({
+		"op": "attack", "unit": dead_target_session.scenario.units["azure-vanguard-01"].instance_id,
+		"target": dead_target.instance_id,
 	})
 	_check(not bool(dead_target_result["accepted"])
 		and String(dead_target_result["reason"]).contains("down"),
 		"dead target is refused authoritatively")
 
-	var range_session := _fresh_session()
+	var range_spec := _scenario_spec()
+	range_spec.sides[0].units[1].shooting_range = 1
+	var range_session := ManualBattleSession.new(Scenario.new(range_spec))
+	range_session.begin()
 	var short_ranger: Combatant = range_session.scenario.units["azure-ranger-17"]
 	var far_target: Combatant = range_session.scenario.units["crimson-guard-42"]
-	short_ranger.shooting_range = 1
 	var range_ammo := short_ranger.ammo
 	var range_stamina := short_ranger.stamina
 	var range_spent := short_ranger.action_spent

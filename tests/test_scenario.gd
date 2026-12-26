@@ -19,14 +19,6 @@ const FIXTURE := "res://tests/fixtures/scenario_fixture.json"
 
 var failures: int = 0
 
-class MaxRollRng extends Rng:
-	func _init() -> void:
-		super(0)
-
-	func roll(x: int, _stream: StringName = &"combat") -> int:
-		return maxi(0, x - 1)
-
-
 func _trace_index(lines: Array, fragment: String) -> int:
 	for i in lines.size():
 		if fragment in String(lines[i]):
@@ -86,6 +78,53 @@ func _profile_combat_spec(profile_name: String = "genesis",
 		],
 		"commands": [{"op": "attack", "unit": "attacker", "target": "target"}],
 	}
+
+
+func _test_injected_rng_ownership() -> void:
+	print("\n[injected RNG ownership and tracing]")
+	var named := Rng.new(123)
+	named.roll(100, &"attack")
+	var named_streams := named._streams.duplicate(true)
+	var named_calls := named.calls.duplicate(true)
+	var named_scenario := Scenario.new(_profile_combat_spec(
+		"genesis", Vector2i(0, 0), Vector2i(4, 0), false), named)
+	_check(named_scenario.rng == named
+		and named_scenario.rng._streams == named_streams
+		and named_scenario.rng.calls == named_calls,
+		"injected named state and initialized streams are preserved")
+	named_scenario.run()
+	_check(int(named.calls["attack"]) > int(named_calls["attack"]),
+		"injected named stream continues from its advanced state")
+
+	var legacy := LegacyRng.new(123)
+	legacy.roll(100)
+	var legacy_state := legacy.snapshot()
+	var legacy_calls := int(legacy.calls)
+	var legacy_scenario := Scenario.new(_profile_combat_spec(
+		"genesis", Vector2i(0, 0), Vector2i(4, 0), false), legacy)
+	_check(legacy_scenario.rng == legacy
+		and legacy.snapshot() == legacy_state
+		and int(legacy.calls) == legacy_calls,
+		"injected legacy state is not reset by construction")
+	legacy_scenario.run()
+	_check(int(legacy.calls) > legacy_calls and legacy.trace.is_empty(),
+		"disabled injected tracing records no trace while continuing state")
+
+	var enabled := LegacyRng.new(123)
+	enabled.enable_trace(true)
+	var enabled_scenario := Scenario.new(_profile_combat_spec(
+		"genesis", Vector2i(0, 0), Vector2i(4, 0), false), enabled)
+	enabled_scenario.run()
+	_check(not enabled.trace.is_empty(),
+		"enabled injected tracing records at the native roll seam")
+
+	var later := LegacyRng.new(123)
+	var later_scenario := Scenario.new(_profile_combat_spec(
+		"genesis", Vector2i(0, 0), Vector2i(4, 0), false), later)
+	later.enable_trace(true)
+	later_scenario.run()
+	_check(not later.trace.is_empty(),
+		"post-construction trace enable reaches the native seam")
 
 
 func _run_profile_combat(combat_spec: Dictionary) -> Dictionary:
@@ -153,11 +192,9 @@ func _test_genesis_command_entry_charge() -> void:
 		"genesis", Vector2i(0, 0), Vector2i(4, 0), false)
 	var charged := _run_profile_combat(ordinary)
 	var plain := _run_profile_combat(ordinary_plain)
-	_check(Charge.command_entry_charge(Vector2i(0, 0), Vector2i(4, 0), true) == 2,
-		"ordinary command-entry distance computes max(L1 - 2, 0)")
 	_check("closes to" in "\n".join(charged["log"]),
 		"the charged command performs automatic approach movement")
-	_check(charged["final"]["target"]["life"] < plain["final"]["target"]["life"],
+	_check(charged["final"]["target"]["life"] == plain["final"]["target"]["life"] - 2,
 		"the pre-approach coordinates survive into the primary attack",
 		"%d vs %d" % [charged["final"]["target"]["life"],
 			plain["final"]["target"]["life"]])
@@ -320,7 +357,7 @@ func _test_melee_numeric_tranche_integration() -> void:
 		],
 		"commands": [{"op": "attack", "unit": "attacker", "target": "target"}],
 	}
-	var result := Scenario.new(spec, MaxRollRng.new()).run()
+	var result := Scenario.new(spec, Scenario.MaxRollRng.new()).run()
 	var lines: Array = result["log"]
 	var entry := _trace_index(lines, "command-entry charge |")
 	var movement := _trace_index(lines, "closes to")
@@ -381,7 +418,7 @@ func _ranged_numeric_spec(base_ranged_attack: int = 20,
 
 func _test_ranged_numeric_tranche_integration() -> void:
 	print("\n[integration] ranged R6/R8/R9/R11 ordering and live state")
-	var result := Scenario.new(_ranged_numeric_spec(), MaxRollRng.new()).run()
+	var result := Scenario.new(_ranged_numeric_spec(), Scenario.MaxRollRng.new()).run()
 	var lines: Array = result["log"]
 	var shooter: Dictionary = result["final"]["shooter"]
 	_check(result["final"]["target"]["life"] == 16,
@@ -402,7 +439,7 @@ func _test_ranged_numeric_tranche_integration() -> void:
 		"the conditional numeric stage is excluded from ranged")
 
 	var zero_scenario := Scenario.new(
-		_ranged_numeric_spec(0, true), MaxRollRng.new())
+		_ranged_numeric_spec(0, true), Scenario.MaxRollRng.new())
 	var later: Array = zero_scenario.environment(zero_scenario.units["shooter"])
 	var has_positive_later := false
 	for modifier in later:
@@ -444,7 +481,7 @@ func _test_cx012_one_shot_channel_integration() -> void:
 			{"op": "shoot", "unit": "shooter", "target": "target"},
 		],
 	}
-	var battle := Scenario.new(spec, MaxRollRng.new())
+	var battle := Scenario.new(spec, Scenario.MaxRollRng.new())
 	var result := battle.run()
 	var shooter: Combatant = battle.units["shooter"]
 	var target: Combatant = battle.units["target"]
@@ -608,7 +645,7 @@ func _test_zero_movement_unspent_action_melee() -> void:
 		"commands": [],
 	}
 	var manual := Scenario.new(specification)
-	RoundLoop.begin_battle(manual.state)
+	manual.begin_battle()
 	var actor: Combatant = manual.units["actor"]
 	var defender: Combatant = manual.units["defender"]
 	var move := manual.execute_command(
@@ -812,6 +849,7 @@ func _init() -> void:
 	var injected := Rng.new(12345)
 	var direct := Scenario.new(genesis_spec, injected)
 	_check(direct.rng == injected, "direct RNG dependency injection remains supported")
+	_test_injected_rng_ownership()
 
 	_test_genesis_command_entry_charge()
 	_test_genesis_r8_live_capacity()

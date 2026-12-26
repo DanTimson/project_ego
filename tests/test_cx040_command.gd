@@ -5,17 +5,6 @@ extends SceneTree
 var failures: int = 0
 
 
-class CountingRng extends Rng:
-	var roll_calls := 0
-
-	func _init() -> void:
-		super(0)
-
-	func roll(x: int, _stream: StringName = &"combat") -> int:
-		roll_calls += 1
-		return maxi(0, x - 1)
-
-
 func _check(ok: bool, what: String, detail: String = "") -> void:
 	print("  %s  %s%s" % ["PASS" if ok else "FAIL", what,
 		(" — " + detail) if detail != "" else ""])
@@ -35,6 +24,16 @@ func _fighter(unit_name: String, at: Array, overrides: Dictionary = {}) -> Dicti
 	return unit
 
 
+func _restriction_status(capability: int, identity: String = "") -> Dictionary:
+	var capability_name := Status.capability_name(capability)
+	return {
+		"id": identity if identity != "" else ("block-" + capability_name),
+		"name": "Synthetic %s block" % capability_name,
+		"duration": 3, "hostile": true,
+		"restrictions": [capability_name],
+	}
+
+
 func _shield_bash() -> Dictionary:
 	return {"id": "shield_bash", "source_id": 388, "name": "Synthetic",
 		"target": 1, "cost_stamina": 1, "attack_surcharge": true,
@@ -44,13 +43,19 @@ func _shield_bash() -> Dictionary:
 
 func _scenario(actor_override: Dictionary = {}, target_override: Dictionary = {},
 		width: int = 5, height: int = 3, rng: Variant = null,
-		with_action: bool = false) -> Scenario:
+		with_action: bool = false, actor_restrictions: Array = []) -> Scenario:
+	var actor := _fighter("actor", [0, 0], actor_override)
+	if not actor_restrictions.is_empty():
+		var statuses: Array = []
+		for capability in actor_restrictions:
+			statuses.append(_restriction_status(int(capability)))
+		actor["statuses"] = statuses
 	var spec := {
 		"name": "cx040 command", "profile": "native", "seed": 5,
 		"battlefield": {"width": width, "height": height},
 		"sides": [
 			{"id": 0, "is_attacker": true, "leader_initiative": 2, "units": [
-				_fighter("actor", [0, 0], actor_override),
+				actor,
 				_fighter("ally", [0, 1]),
 			]},
 			{"id": 1, "leader_initiative": 1, "units": [
@@ -63,17 +68,42 @@ func _scenario(actor_override: Dictionary = {}, target_override: Dictionary = {}
 	return Scenario.new(spec, rng)
 
 
+func _provider() -> ScenarioContentProvider:
+	var definitions: Dictionary = {}
+	for source in [21, 37, 56, 65]:
+		definitions["balance_mod:unit/%d" % source] = {
+			"name": "modified-%d" % source, "at": [0, 0],
+			"life": 10, "life_base": 10, "stamina": 10, "stamina_base": 10,
+			"morale": 10, "morale_base": 10, "speed": 2,
+		}
+	return ScenarioContentProvider.new("balance_mod", definitions, "", "", "", {},
+		"genesis")
+
+
+func _halted_scenario() -> Scenario:
+	var spec := {
+		"name": "halted", "profile": "genesis", "seed": 3,
+		"death_replacement_load_mode": "permissive",
+		"battlefield": {"width": 2, "height": 1},
+		"sides": [
+			{"id": 0, "is_attacker": true, "leader_initiative": 1,
+				"units": [{"id": "actor", "name": "actor", "at": [0, 0],
+					"attack": 100, "counter_attack": 0, "life": 10,
+					"stamina": 10, "morale": 10, "speed": 2}]},
+			{"id": 1, "leader_initiative": 0,
+				"units": [{"id": "victim", "name": "victim", "at": [1, 0],
+					"tier": 5, "life": 1, "counter_attack": 0,
+					"stamina": 10, "morale": 10, "speed": 1,
+					"statuses": [{"id": "replacement-bearing", "modifiers": [{
+						"ability": GenesisDeathReplacementResolver.GENESIS_REPLACEMENT_MARKER,
+						"handler": "noop"}]}]}]},
+		], "commands": [],
+	}
+	return Scenario.new(spec, null, _provider())
+
+
 func _start(sc: Scenario) -> void:
-	RoundLoop.begin_battle(sc.state, sc.combat)
-
-
-func _restrict(unit: Combatant, capability: int) -> void:
-	var effect := Status.new()
-	effect.id = &"cx040_block"
-	effect.name = "Synthetic %s block" % Status.capability_name(capability)
-	effect.duration = 3
-	effect.restrictions.append(capability)
-	Statuses.apply(unit, effect)
+	sc.begin_battle()
 
 
 func _snapshot(sc: Scenario) -> Array:
@@ -111,7 +141,7 @@ func _preflight_queries() -> void:
 	_check(_query_reason(sc, {"op": "move", "unit": "ghost", "to": [0, 1]})
 		== "unknown unit 'ghost'", "unknown unit")
 	_check(_query_reason(sc, {"op": "move", "unit": "actor", "to": [1]})
-		== "movement destination is malformed", "malformed destination")
+		== "command.to must be an array of two integers", "malformed destination")
 	_check(_query_reason(sc, {"op": "move", "unit": "target", "to": [1, 1]})
 		== "target is not in the active side's phase", "inactive-side actor")
 	_check(_query_reason(sc, {"op": "move", "unit": "actor", "to": [0, 1]})
@@ -126,53 +156,48 @@ func _preflight_queries() -> void:
 		"target": "target"})["accepted"]), "ranged query accepted")
 	_check(_snapshot(sc) == before, "all queries inert")
 
-	var down := _scenario()
+	var down := _scenario({"alive": false})
 	_start(down)
-	down.units["actor"].alive = false
 	_check(_query_reason(down, {"op": "move", "unit": "actor", "to": [1, 0]})
 		== "actor is down and cannot act", "actor down")
 	_check(_query_reason(down, {"op": "attack", "unit": "actor",
 		"target": "missing"}) == "actor is down and cannot act",
 		"actor-down priority before target checks")
 
-	var spent := _scenario()
+	var spent := _scenario({}, {}, 5, 3, null, false, [Status.Capability.MOVEMENT])
 	_start(spent)
-	spent.units["actor"].action_spent = true
-	_restrict(spent.units["actor"], Status.Capability.MOVEMENT)
+	spent.execute_command({"op": "rest", "unit": "actor"})
 	_check(_query_reason(spent, {"op": "move", "unit": "actor", "to": [1, 0]})
 		== "actor has already acted", "spent priority before restriction")
 	_check(_query_reason(spent, {"op": "rest", "unit": "actor"})
 		== "actor has already acted", "spent rest refused")
 
-	var restricted := _scenario()
+	var restricted := _scenario({}, {}, 5, 3, null, false, [Status.Capability.MOVEMENT])
 	_start(restricted)
-	_restrict(restricted.units["actor"], Status.Capability.MOVEMENT)
 	_check("cannot perform move: movement restricted by" in _query_reason(
 		restricted, {"op": "move", "unit": "actor", "to": [1, 0]}),
 		"move restriction")
 	_check(bool(restricted.query_command({"op": "attack", "unit": "actor",
 		"target": "target"})["accepted"]),
 		"move restriction leaves melee query allowed")
-	var melee_restricted := _scenario()
+	var melee_restricted := _scenario({}, {}, 5, 3, null, false, [Status.Capability.MELEE])
 	_start(melee_restricted)
-	_restrict(melee_restricted.units["actor"], Status.Capability.MELEE)
 	_check("cannot perform melee: melee restricted by" in _query_reason(
 		melee_restricted, {"op": "attack", "unit": "actor", "target": "target"}),
 		"melee restriction")
-	var ranged_restricted := _scenario()
+	var ranged_restricted := _scenario({}, {}, 5, 3, null, false, [Status.Capability.RANGED])
 	_start(ranged_restricted)
-	_restrict(ranged_restricted.units["actor"], Status.Capability.RANGED)
 	_check("cannot perform ranged: ranged restricted by" in _query_reason(
 		ranged_restricted, {"op": "shoot", "unit": "actor", "target": "target"}),
 		"ranged restriction")
 
-	var short := _scenario({"movement_remaining": 1})
+	var short := _scenario({"speed": 1})
 	_start(short)
-	short.units["actor"].movement_remaining = 1
 	_check(_query_reason(short, {"op": "move", "unit": "actor", "to": [3, 0]})
 		== "actor cannot reach 3,0", "insufficient movement refuses")
-	short.units["actor"].movement_remaining = 0
-	_check(_query_reason(short, {"op": "attack", "unit": "actor",
+	var unreachable := _scenario({"speed": 1}, {"at": [4, 0]})
+	_start(unreachable)
+	_check(_query_reason(unreachable, {"op": "attack", "unit": "actor",
 		"target": "target"}) == "actor cannot reach target",
 		"unreachable melee approach")
 
@@ -185,20 +210,17 @@ func _target_and_ranged_queries() -> void:
 		"target": "ghost"}) == "unknown target 'ghost'", "attack unknown target")
 	_check(_query_reason(sc, {"op": "shoot", "unit": "actor",
 		"target": "ghost"}) == "unknown target 'ghost'", "shoot unknown target")
-	sc.units["target"].alive = false
-	_check(_query_reason(sc, {"op": "shoot", "unit": "actor",
+	var down_target := _scenario({}, {"alive": false})
+	_start(down_target)
+	_check(_query_reason(down_target, {"op": "shoot", "unit": "actor",
 		"target": "target"}) == "target is down and cannot be targeted",
 		"down target")
-	sc.units["target"].alive = true
 	_check(_query_reason(sc, {"op": "attack", "unit": "actor",
 		"target": "ally"}) == "ally is on the same side as actor",
 		"same-side target")
 
-	var adjacent := _scenario({}, {}, 4, 3)
+	var adjacent := _scenario({}, {"at": [1, 0]}, 4, 3)
 	_start(adjacent)
-	var actor: Combatant = adjacent.units["actor"]
-	adjacent.field.remove_occupant(Battlefield.offset_to_axial(2, 0))
-	adjacent.field.place(adjacent.units["target"], Battlefield.offset_to_axial(1, 0))
 	_check("adjacent to actor; choose a non-adjacent ranged target"
 		in _query_reason(adjacent, {"op": "shoot", "unit": "actor",
 			"target": "target"}), "adjacent ranged refused")
@@ -210,30 +232,25 @@ func _target_and_ranged_queries() -> void:
 	_check("target is out of range of actor (2 > 1)" in _query_reason(ranged,
 		{"op": "shoot", "unit": "actor", "target": "target"}),
 		"out-of-range refusal detail")
-	ranged.units["actor"].shooting_range = 0
-	_check(_query_reason(ranged, {"op": "shoot", "unit": "actor",
+	var non_ranged := _scenario({"shooting_range": 0}, {}, 5, 3)
+	_start(non_ranged)
+	_check(_query_reason(non_ranged, {"op": "shoot", "unit": "actor",
 		"target": "target"}) == "actor cannot make ranged attacks",
 		"non-ranged attacker refused in query")
-	ranged.units["actor"].shooting_range = 5
-	ranged.units["actor"].ammo = 0
-	_check(_query_reason(ranged, {"op": "shoot", "unit": "actor",
+	var empty_ammo := _scenario({"ammo": 0}, {}, 5, 3)
+	_start(empty_ammo)
+	_check(_query_reason(empty_ammo, {"op": "shoot", "unit": "actor",
 		"target": "target"}) == "actor is out of ammunition",
 		"empty ammunition refused in query")
 
-	var action := _scenario({}, {}, 5, 3, null, true)
+	var action := _scenario({}, {"at": [1, 0]}, 5, 3, null, true)
 	_start(action)
-	action.field.remove_occupant(Battlefield.offset_to_axial(2, 0))
-	action.field.place(action.units["target"], Battlefield.offset_to_axial(1, 0))
 	_check(bool(action.query_command({"op": "action", "unit": "actor",
 		"action": "shield_bash", "target": "target"})["accepted"]),
 		"adjacent action query accepted")
-	var action_restricted := _scenario({}, {}, 5, 3, null, true)
+	var action_restricted := _scenario({}, {"at": [1, 0]}, 5, 3, null, true,
+		[Status.Capability.ACTIVATED_ACTION])
 	_start(action_restricted)
-	action_restricted.field.remove_occupant(Battlefield.offset_to_axial(2, 0))
-	action_restricted.field.place(action_restricted.units["target"],
-		Battlefield.offset_to_axial(1, 0))
-	_restrict(action_restricted.units["actor"],
-		Status.Capability.ACTIVATED_ACTION)
 	_check("activated_action restricted by" in _query_reason(action_restricted,
 		{"op": "action", "unit": "actor", "action": "shield_bash",
 		"target": "target"}), "action capability restriction")
@@ -246,19 +263,19 @@ func _construction_and_halt_flags() -> void:
 	var query := invalid.query_command({"op": "end_phase"})
 	_check(not bool(query["accepted"]) and "scenario construction failed"
 		in String(query["reason"]), "construction failure precedes pass")
-	var halted := _scenario()
-	_start(halted)
-	halted.runtime_error = "boom"
+	var halted := _halted_scenario()
+	var session := ManualBattleSession.new(halted)
+	session.begin()
+	session.issue_command({"op": "attack", "unit": "actor", "target": "victim"})
 	query = halted.query_command({"op": "move", "unit": "actor", "to": [1, 0]})
 	_check(not bool(query["accepted"]) and
-		String(query["reason"]) == "battle halted after fatal resolution failure: boom",
+		"battle halted after fatal resolution failure:" in String(query["reason"]),
 		"runtime halt refusal")
 
 
 func _direct_commands_and_transactions() -> void:
 	print("\n[4] direct cmd_* paths and native transactions")
-	var rng := CountingRng.new()
-	var sc := _scenario({}, {}, 5, 3, rng)
+	var sc := _scenario()
 	_start(sc)
 	var actor: Combatant = sc.units["actor"]
 	var target: Combatant = sc.units["target"]
@@ -275,7 +292,8 @@ func _direct_commands_and_transactions() -> void:
 		and actor.stamina == 10, "move commits native activation spend")
 	_check(sc.log.any(func(line): return "actor moves to" in line),
 		"move log preserved")
-	_check(rng.roll_calls == 0, "move consumes no RNG")
+	_check(sc.rng.calls.is_empty() and sc.rng._streams.is_empty(),
+		"move consumes no RNG")
 
 	var before := _snapshot(sc)
 	result = sc.execute_command({"op": "move", "unit": "actor", "to": [2, 0]})
@@ -284,16 +302,16 @@ func _direct_commands_and_transactions() -> void:
 	_check(_query_reason(sc, {"op": "move", "unit": "actor", "to": [2, 0]})
 		== "actor cannot reach 2,0", "occupied move query reason")
 
-	var direct := _scenario()
+	var direct := _scenario({}, {}, 5, 3, null, false, [Status.Capability.MOVEMENT])
 	_start(direct)
-	_restrict(direct.units["actor"], Status.Capability.MOVEMENT)
-	direct.cmd_move(direct.units["actor"], 1, 0)
-	_check(direct.log.back() == "actor cannot move: movement restricted by Synthetic movement block",
-		"direct cmd_move restriction text", direct.log.back())
+	var direct_result := direct.cmd_move(direct.units["actor"], 1, 0)
+	_check(String(direct_result["reason"]) ==
+		"actor cannot perform move: movement restricted by Synthetic movement block",
+		"direct cmd_move restriction text", String(direct_result["reason"]))
 	_check(direct.unit_position_offset(direct.units["actor"]) == Vector2i(0, 0),
 		"direct restricted move leaves position")
 
-	var approach := _scenario({}, {}, 5, 3, rng)
+	var approach := _scenario({}, {}, 5, 3)
 	_start(approach)
 	var ap_actor: Combatant = approach.units["actor"]
 	var ap_target: Combatant = approach.units["target"]
@@ -308,11 +326,8 @@ func _direct_commands_and_transactions() -> void:
 	_check(approach.log.any(func(line): return "actor closes to" in line),
 		"approach log preserved")
 
-	var adjacent_attack := _scenario({}, {}, 5, 3)
+	var adjacent_attack := _scenario({}, {"at": [1, 0]}, 5, 3)
 	_start(adjacent_attack)
-	adjacent_attack.field.remove_occupant(Battlefield.offset_to_axial(2, 0))
-	adjacent_attack.field.place(adjacent_attack.units["target"],
-		Battlefield.offset_to_axial(1, 0))
 	var adjacent_actor: Combatant = adjacent_attack.units["actor"]
 	var adjacent_log_size := adjacent_attack.log.size()
 	adjacent_attack.cmd_attack(adjacent_actor, adjacent_attack.units["target"])
@@ -324,12 +339,12 @@ func _direct_commands_and_transactions() -> void:
 			close_lines += 1
 	_check(close_lines == 0, "adjacent attack emits no approach log")
 
-	var unreachable := _scenario({}, {"at": [4, 0]}, 5, 3)
+	var unreachable := _scenario({"speed": 1}, {"at": [4, 0]}, 5, 3)
 	_start(unreachable)
-	unreachable.units["actor"].movement_remaining = 1
 	var unreachable_before := _snapshot(unreachable)
-	unreachable.cmd_attack(unreachable.units["actor"], unreachable.units["target"])
-	_check(unreachable.log.back() == "actor cannot reach target"
+	var unreachable_result := unreachable.cmd_attack(
+		unreachable.units["actor"], unreachable.units["target"])
+	_check(String(unreachable_result["reason"]) == "actor cannot reach target"
 		and _snapshot(unreachable) == unreachable_before,
 		"unreachable direct approach is non-mutating")
 
@@ -349,26 +364,25 @@ func _direct_commands_and_transactions() -> void:
 	var zero_range_actor: Combatant = direct_shoot.units["actor"]
 	var zero_range_target: Combatant = direct_shoot.units["target"]
 	var zero_range_before := _snapshot(direct_shoot)
-	direct_shoot.cmd_shoot(zero_range_actor, zero_range_target)
-	_check(direct_shoot.log.back().contains("target is out of range of actor (2 > 0)"),
-		"direct cmd_shoot keeps distance refusal for zero range",
-		direct_shoot.log.back())
+	var zero_range_result := direct_shoot.cmd_shoot(zero_range_actor, zero_range_target)
+	_check(String(zero_range_result["reason"]) == "actor cannot make ranged attacks",
+		"direct cmd_shoot refuses zero-range shooter",
+		String(zero_range_result["reason"]))
 	_check(_snapshot(direct_shoot) == zero_range_before,
 		"direct zero-range shot mutates nothing")
 	_check(_query_reason(direct_shoot, {"op": "shoot", "unit": "actor",
 		"target": "target"}) == "actor cannot make ranged attacks",
 		"query keeps positive-range gate")
 
-	var rest := _scenario({}, {}, 5, 3)
+	var rest := _scenario({"stamina": 4}, {}, 5, 3)
 	_start(rest)
 	var rest_actor: Combatant = rest.units["actor"]
-	rest_actor.stamina = 4
 	rest.cmd_rest(rest_actor)
 	_check(rest.log.back() == "actor rests (stamina 6)"
 		and rest_actor.action_spent and rest_actor.resting
 		and rest_actor.movement_remaining == 0, "rest executes via native transaction")
-	rest.cmd_rest(rest_actor)
-	_check(rest.log.back() == "actor has already acted",
+	var rest_result := rest.cmd_rest(rest_actor)
+	_check(String(rest_result["reason"]) == "actor has already acted",
 		"direct rest spent refusal")
 
 	var stale := Battlefield.new(3, 3)

@@ -102,8 +102,7 @@ static func grant_extra_turn_to(units: Array, exclude: Array = [],
 
 
 static func can_move(u: Combatant, tiles: int = 1) -> Refusal:
-	var restricted: bool = not bool(
-		Statuses.can_perform(u, Status.Capability.MOVEMENT)[0])
+	var restricted := not Statuses.restriction_reason(u, Status.Capability.MOVEMENT).is_empty()
 	var code: int = int(u._native.can_move(tiles, restricted))
 	match code:
 		Refusal.NO_MOVEMENT:

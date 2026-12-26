@@ -21,6 +21,7 @@ struct Extra {
     token: i64,
 }
 
+#[derive(Clone, Debug)]
 pub struct Spatial {
     grid: Grid,
     extras: Vec<Extra>,

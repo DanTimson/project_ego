@@ -32,40 +32,21 @@ func _provider(pack: String = "balance_mod", compatibility: String = "genesis",
 		compatibility)
 
 
-func _marker() -> Status:
-	var effect := Status.new()
-	effect.id = "synthetic Genesis marker"
-	effect.modifiers.append(Modifier.make(
-		GenesisDeathReplacementResolver.GENESIS_REPLACEMENT_MARKER,
-		&"noop", Modifier.Hook.STAT_PASSIVE))
-	return effect
-
-
-func _victim(tier: int = 1) -> Combatant:
-	var unit := Combatant.new()
-	unit.name = "victim"
-	unit.instance_id = "victim"
-	unit.tier = tier
-	unit.life = 0
-	unit.life_base = 10
-	unit.alive = false
-	unit.statuses.append(_marker())
-	return unit
-
-
-func _lifecycle(unit: Combatant, resolver: GenesisDeathReplacementResolver) -> Dictionary:
-	var field := Battlefield.new(3, 3)
-	field.place(unit, Battlefield.offset_to_axial(1, 1))
-	var left := RoundLoop.Side.new()
-	left.id = 0
-	left.name = "left"
-	left.units = [unit]
-	var right := RoundLoop.Side.new()
-	right.id = 1
-	right.name = "right"
-	right.units = []
-	return DeathLifecycle.resolve(unit, field, [left, right],
-		Callable(resolver, "decision_for"))
+func _fatal(tier: int, provider: Variant, profile := "genesis", override := "",
+		with_marker := true) -> Scenario:
+	var spec := _fatal_scenario_spec()
+	spec.profile = profile
+	spec.content_compatibility_override = override
+	var victim: Dictionary = spec.sides[1].units[0]
+	victim.tier = tier
+	if not with_marker:
+		victim.erase("statuses")
+	var battle := Scenario.new(spec, null, provider)
+	_check(battle.begin_battle().ok, "start fatal scenario")
+	var result := battle.cmd_attack(battle.units.actor, battle.units.victim)
+	_check(result.accepted and battle.units.victim.damage_received[0] > 0,
+		"real fatal exchange")
+	return battle
 
 
 func _test_fixed_mapping_and_modded_pack() -> void:
@@ -79,16 +60,11 @@ func _test_fixed_mapping_and_modded_pack() -> void:
 		"invalid tier fails explicit lookup")
 	var resolver := GenesisDeathReplacementResolver.new("genesis", _provider())
 	_check(resolver.configuration_error == "", "strict compatible preflight succeeds")
-	var decision := resolver.decision_for(_victim(1))
-	_check(decision.status == "resolved" and decision.definition_id == 21,
-		"tier 1 resolves source record 21")
-	_check(decision.definition.content_id == "balance_mod:unit/21"
-		and decision.definition.name == "modified-21",
-		"arbitrary pack id returns modified canonical definition")
-	var unit := _victim(1)
-	var result := _lifecycle(unit, resolver)
-	_check(result.branch == "replaced" and unit.life == 121
-		and unit.content_id == "balance_mod:unit/21",
+	var battle := _fatal(1, _provider())
+	var unit: Combatant = battle.units.victim
+	_check(unit.definition_id == 21 and unit.name == "modified-21",
+		"tier 1 resolves modified source record 21")
+	_check(unit.alive and unit.life == 121 and unit.content_id == "balance_mod:unit/21",
 		"generic lifecycle restores selected modified definition")
 
 
@@ -98,18 +74,16 @@ func _test_collision_independence_and_override() -> void:
 	var mismatch := GenesisDeathReplacementResolver.new("genesis", collision)
 	_check(mismatch.configuration_error.contains("Genesis-compatible"),
 		"Genesis rules reject non-compatible numeric collision")
-	var native := GenesisDeathReplacementResolver.new("native", collision)
-	_check(native.decision_for(_victim()).status == "not_applicable",
-		"native rules ignore equal source numbers")
-	var native_genesis := GenesisDeathReplacementResolver.new("native", _provider())
-	_check(native_genesis.decision_for(_victim()).status == "not_applicable",
-		"Genesis-compatible content does not activate native rules")
+	for provider in [collision, _provider()]:
+		var battle := _fatal(1, provider, "native")
+		_check(not battle.units.victim.alive and battle.runtime_error.is_empty(),
+			"native ignores matching source numbers even with compatible content")
 	var override := GenesisDeathReplacementResolver.new("genesis",
 		_provider("odd_name", "new_horizons"), "genesis")
 	var state := override.normalized_state()
 	_check(state.compatibility_override and state.compatibility_source == "load_override",
 		"explicit override is normalized and observable")
-	_check(override.decision_for(_victim(4)).definition_id == 65,
+	_check(_fatal(4, _provider("odd_name", "new_horizons"), "genesis", "genesis").units.victim.definition_id == 65,
 		"override retains fixed mapping")
 
 
@@ -130,18 +104,14 @@ func _test_strict_and_permissive() -> void:
 	_check(permissive.configuration_error == ""
 		and permissive.diagnostics.any(func(d): return d.get("source_record") == 56),
 		"permissive retains durable missing-target diagnostic")
-	_check(permissive.decision_for(_victim(1)).status == "resolved",
-		"present tier remains resolvable")
-	var unrelated := _victim(3)
-	unrelated.statuses.clear()
-	_check(permissive.decision_for(unrelated).status == "not_applicable",
+	var provider := _provider("partial", "genesis", [56])
+	_check(_fatal(1, provider).units.victim.definition_id == 21, "present tier resolves")
+	var unrelated := _fatal(3, provider, "genesis", "", false)
+	_check(unrelated.runtime_error.is_empty() and not unrelated.units.victim.alive,
 		"unrelated path remains usable")
-	var invalid := _lifecycle(_victim(3), permissive)
-	_check(invalid.branch == "invalid_replacement"
-		and String(invalid.error).contains("source record 56"),
+	_check(_fatal(3, provider).runtime_error.contains("source record 56"),
 		"missing tier fails explicitly only when exercised")
-	_check(permissive.decision_for(_victim(5)).status == "unresolved",
-		"applicable invalid tier fails explicitly")
+	_check(not _fatal(5, provider).runtime_error.is_empty(), "unsupported tier fails explicitly")
 
 
 func _fatal_scenario_spec() -> Dictionary:
