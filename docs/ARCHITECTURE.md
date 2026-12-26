@@ -25,7 +25,7 @@ packs/ bindings + locally generated data
        ├──────────────► oracle/ Python reference
        │                         │
        ▼                         ▼
-core/ GDScript rules ◄──── fixtures and differential tests
+core/ adapters + native/rust/ ◄──── fixtures and differential tests
        │
        ▼
 game/ presentation
@@ -83,10 +83,12 @@ silent drift. DELIB-0009 makes pure Rust the default migration target. In the
 search and both RNG state machines. [CX-040](CX040_TACTICAL_STATE.md) extends
 that ownership to persistent spatial state, activation/resources, side/round
 scheduling, command preflight and non-strike movement/rest/pass transactions.
+[CX-042](CX042_TACTICAL_SIMULATION.md) completes tactical simulation
+ownership in `ego_core::Battle`, including combat rules, mutable actor state,
+action execution, lifecycle, battle facts, tactical AI and snapshots.
 `ego_gdext` translates values and maintains live bridge identities. GDScript
-retains modifier/status/aura interpretation, life and damage, strikes and
-other action effects, scenario orchestration, AI policy, campaign and
-presentation. Python remains an independent reference, not a selectable
+retains content composition, campaign, progression, presentation and native
+simulation adapters. Python remains an independent reference, not a selectable
 backend. The closeout records remaining extension-point limitations and
 measured boundary overhead.
 
@@ -131,10 +133,8 @@ result is authority. The controller never parses battle-log prose for success.
 
 The session remains a neutral `core/` facade: it begins a round without
 consuming scripted commands, exposes model queries, and owns no second tactical
-state or formula. Because the legacy `Damage` bindings are process-global, each
-manual command/damage query scopes its own pipeline and `Scenario.environment`
-and clears them before returning. Alternating manual sessions therefore do not
-retain one another's environment. Scripted `Scenario.run()` remains the
+state or formula. Independent native Battle instances own their own tactical state,
+providers and RNG. Alternating sessions do not share mutable battle context. Scripted `Scenario.run()` remains the
 deterministic fixture/replay path.
 
 Unit-command eligibility is model-owned by `ActionPoints.action_spent` and

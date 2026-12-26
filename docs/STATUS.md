@@ -1,11 +1,10 @@
 # Status — Project EGO
 
 This is the live implementation/compatibility coverage map, not a release claim.
-Baseline: accepted [CX-040](CX040_TACTICAL_STATE.md) on Godot
-`4.8.stable.official.6b1d9928d`: native spatial state, activation, scheduling
-and command preflight/movement/rest/pass authority, alongside CX-039 weighted
-search and both RNG state machines. GDScript retains unmigrated rules and
-presentation. The accepted CX-036 simulation behavior remains in scope; update
+Baseline: accepted [CX-042](CX042_TACTICAL_SIMULATION.md) on Godot
+`4.8.stable.official.6b1d9928d`: authoritative Rust tactical simulation.
+GDScript retains content composition, campaign, progression,
+presentation and simulation adapters. The accepted CX-036 simulation behavior remains in scope; update
 coverage cells when new work is accepted. See [documentation navigation](README.md) for topic ownership
 and [the task queue](CODEX_WORK_QUEUE.md) for review states. Historical status prose: `git show cdded7f:docs/STATUS.md`.
 

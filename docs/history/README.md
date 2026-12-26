@@ -76,3 +76,8 @@ inspection or reproduction, not live instructions. The pre-pruning tree is
   SHA-256 `a460529afdd9dc4c480e2d31ed41ebf090afe1aaf1266fcb6f4b2200173ea0e1`.
   Reproduce the frozen artifact in an isolated historical checkout, not from
   current production. The other thirteen JSON fixtures remain live-generated.
+
+- CX-042 temporary migration probe:
+  `88a2388014e7b59e20bb0c5e9c2610f488ebb366:tools/cx042_probe.gd`.
+  Retired following exact differential validation and owner acceptance.
+  The native and consumer regression tests remain active.

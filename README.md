@@ -17,10 +17,11 @@ the evidence and data policy.
 
 ## Current state
 
-The accepted development baseline is CX-040, with Godot 4.8 presentation
-and Rust ownership of weighted search, RNG, tactical spatial state,
-activation, scheduling and non-strike command authority. GDScript retains
-unmigrated rules, campaign and presentation. Python is a selective oracle.
+The accepted development baseline is CX-042, with Godot 4.8 presentation
+and Rust ownership of tactical simulation, including combat rules, battle
+state, command execution and tactical AI. GDScript retains content composition,
+campaign, progression, presentation and native adapters.
+Python is a selective oracle.
 
 See [current coverage](docs/STATUS.md) for implemented and unresolved
 compatibility boundaries, the [documentation index](docs/README.md) for
@@ -115,7 +116,8 @@ compatibility/reference layer, not a second full production runtime by default
 
 Repository map:
 
-- `core/` — GDScript model, content and battle state; grid search and RNG delegate to `native/rust/`.
+- `core/` — GDScript content, campaign, progression and native simulation adapters.
+- `native/rust/` — authoritative tactical simulation and Godot extension.
 - `oracle/` — Python reference implementation, deterministic scenario machinery,
   and oracle tests.
 - `tests/` — headless GDScript parity, integration, UI, and tactical-slice tests.

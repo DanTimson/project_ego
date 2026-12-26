@@ -1,12 +1,10 @@
 # Current subsystem guide
 
-[Accepted CX-040](../CX040_TACTICAL_STATE.md): build `native/rust` before import.
-`ego_core` owns persistent spatial state and geometry, weighted paths and ordered
-reachability, both RNGs, activation/resources, side/round scheduling, command
-preflight and movement/rest/pass transactions through `ego_gdext` adapters.
-GDScript retains modifier/status/aura interpretation, damage and action effects,
-scenario orchestration, AI policy, campaign and presentation. Existing Python
-oracle coverage is retained.
+[Accepted CX-042](../CX042_TACTICAL_SIMULATION.md): build `native/rust` before import.
+`ego_core::Battle` owns tactical state, combat rules, RNG, scheduling,
+commands, lifecycle, facts and tactical AI through `ego_gdext` adapters.
+GDScript retains content composition, campaign, progression, presentation
+and native-backed facades. Existing selective Python oracle coverage is retained.
 
 Navigation for the accepted baseline, not a new rules specification.
 Run from the canonical checkout (or the task's isolated worktree), not from a
@@ -16,8 +14,9 @@ and the relevant [binding decision](../decisions/README.md).
 
 ## Tactical engine
 
-- Rules, models and deterministic orchestration live in `core/rules/`,
-  `core/model/`, and `core/battle/`; `game/tactical/` owns presentation and input.
+- Tactical rules and orchestration live in `native/rust/ego_core/src/`.
+  The GDScript `core/` surface composes content and exposes native-backed
+  facades; `game/tactical/` owns presentation and input.
 - `game/tactical/tactical_main.tscn` is the direct hot-seat path;
   `game/tactical/tactical_vs_crimson.tscn` supplies the menu's automated opponent.
   The short campaign scene is `game/demo/campaign_demo.tscn`.
@@ -79,9 +78,10 @@ reuse historical expected results if a later accepted contract supersedes them.
 
 - Entry point: menu Progression, or `game/progression/chronicle.tscn`.
   This is a diagnostic functional surface, not a production UI.
-- `core/battle/battle_facts.gd` and `core/progression/` own opt-in battle
-  accounting, documented/provisional reward policies, persistent expedition
-  advancement and dependency-aware decisions. Presentation is separate.
+- Rust battle facts supply opt-in tactical accounting.
+  `core/progression/` retains documented/provisional reward policies,
+  persistent expedition advancement and dependency-aware decisions.
+  Presentation is separate.
 - Genesis uses the supported documented route; the identified NH unit/1
   route uses explicit native tactical pairing. See [CX-036](../CX036_PROGRESSION.md)
   for capability boundaries, provisioning, play and verification.

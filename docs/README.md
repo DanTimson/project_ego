@@ -27,6 +27,7 @@ review handoffs have been relocated; do not blanket-move the evidence corpus.
 | [CX036_PROGRESSION.md](CX036_PROGRESSION.md) | Bounded progression, reference inputs and independent review closeout |
 | [CX039_RUST_FOUNDATION.md](CX039_RUST_FOUNDATION.md) | Production native foundation, weighted search and RNG ownership |
 | [CX040_TACTICAL_STATE.md](CX040_TACTICAL_STATE.md) | Native tactical state, activation, scheduling, command authority and corrective closeout |
+| [CX042_TACTICAL_SIMULATION.md](CX042_TACTICAL_SIMULATION.md) | Accepted native tactical simulation ownership |
 | [CONTENT_REFERENCE_MODEL.md](CONTENT_REFERENCE_MODEL.md) | Source namespaces, normalization and identity |
 | [PLAYABLE_TACTICAL_SLICE.md](PLAYABLE_TACTICAL_SLICE.md) | Tactical integration, visual boundary and local assets |
 | [CAMPAIGN_PRESENTATION.md](CAMPAIGN_PRESENTATION.md) | Campaign resource mapping workflow and CX-029 record |

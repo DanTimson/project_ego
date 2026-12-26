@@ -442,3 +442,28 @@ defect. Remaining non-blocking coverage and cleanup observations
 are deferred rather than expanding CX-042. The stale lineage
 artifact references were corrected by the owner without changing
 their provenance classifications.
+
+## Owner acceptance — 2026-12-26
+
+Accepted implementation: `88a2388014e7b59e20bb0c5e9c2610f488ebb366`.
+
+- Independent review: PASS after corrective implementation and lineage repair.
+- Provisioned Python: 418 passed.
+- Portable Python: 417 passed, 1 skipped.
+- Provisioned Godot: 63 passed.
+- Portable Godot: 62 passed, 1 skipped.
+- Frozen differential output:
+  `7294cbb07fef3a1a0086479d41c7dd73490beb3cbdfc7203daa95e7bf50e309a`.
+- Native and package gates: PASS.
+- Owner interactive review: accepted; no observed gameplay regression.
+- Reviewed patch SHA-256:
+  `9c7bba544b6d8ae9125c24e2ecd77758aa073fe673aa0e45f25d9732ab194ac6`.
+
+Nine direct-rule GDScript test scripts were intentionally retired.
+Surviving native and consumer tests remain standing coverage.
+
+No new original-game compatibility, game balance or full-game
+performance claim is established by this ownership migration.
+
+The temporary migration probe is retired from the current tree.
+It remains recoverable from the accepted implementation revision.
