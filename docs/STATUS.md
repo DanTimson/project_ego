@@ -1,9 +1,10 @@
 # Status — Project EGO
 
 This is the live implementation/compatibility coverage map, not a release claim.
-Baseline: accepted [CX-042](CX042_TACTICAL_SIMULATION.md) on Godot
-`4.8.stable.official.6b1d9928d`: authoritative Rust tactical simulation.
-GDScript retains content composition, campaign, progression,
+Baseline: accepted [CX-043](CX043_STRATEGIC_PROGRESSION.md) on Godot
+`4.8.stable.official.6b1d9928d`: authoritative Rust tactical, campaign
+and progression simulation.
+GDScript retains content composition,
 presentation and simulation adapters. The accepted CX-036 simulation behavior remains in scope; update
 coverage cells when new work is accepted. See [documentation navigation](README.md) for topic ownership
 and [the task queue](CODEX_WORK_QUEUE.md) for review states. Historical status prose: `git show cdded7f:docs/STATUS.md`.
@@ -28,7 +29,7 @@ and contested routes remain regression gates.
 
 ## Compatibility and implementation coverage
 
-| subsystem | evidence | Python oracle | GDScript core | parity status |
+| subsystem | evidence | Python oracle | runtime / facade | parity status |
 |---|---|---|---|---|
 | attack randomisation and chip damage | published tables + binary | implemented with native stream model | native + `LegacyRng` vector-tested | exact CRT generator and adapters implemented in isolation; end-to-end legacy call ordering pending |
 | stamina and wound multipliers | published tables + binary; R11 complete source-consumer audit | implemented | implemented | low-stamina penalties remain live; CX-017 routes stamina-write suppression through `stamina.mutation_suppressed` across unit/status/environment providers |

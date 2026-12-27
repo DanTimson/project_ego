@@ -1,9 +1,9 @@
 # Current subsystem guide
 
-[Accepted CX-042](../CX042_TACTICAL_SIMULATION.md): build `native/rust` before import.
+[Accepted CX-043](../CX043_STRATEGIC_PROGRESSION.md): build `native/rust` before import.
 `ego_core::Battle` owns tactical state, combat rules, RNG, scheduling,
 commands, lifecycle, facts and tactical AI through `ego_gdext` adapters.
-GDScript retains content composition, campaign, progression, presentation
+GDScript retains content composition, presentation
 and native-backed facades. Existing selective Python oracle coverage is retained.
 
 Navigation for the accepted baseline, not a new rules specification.
@@ -30,6 +30,10 @@ and the relevant [binding decision](../decisions/README.md).
   contain exact accepted tranches and test targets.
 
 ## Strategic campaigns
+
+Simulation authority lives in `native/rust/ego_core/src/campaign/`.
+The GDScript modules below are consumer-facing facades and adapters,
+not independent campaign engines.
 
 All modes below use authored native strategic rules. Do not treat their values
 as recovered legacy constants. They reuse the tactical encounter and persistent
@@ -79,7 +83,7 @@ reuse historical expected results if a later accepted contract supersedes them.
 - Entry point: menu Progression, or `game/progression/chronicle.tscn`.
   This is a diagnostic functional surface, not a production UI.
 - Rust battle facts supply opt-in tactical accounting.
-  `core/progression/` retains documented/provisional reward policies,
+  `native/rust/ego_core/src/progression/` owns documented/provisional reward policies,
   persistent expedition advancement and dependency-aware decisions.
   Presentation is separate.
 - Genesis uses the supported documented route; the identified NH unit/1

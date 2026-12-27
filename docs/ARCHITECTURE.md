@@ -87,7 +87,7 @@ scheduling, command preflight and non-strike movement/rest/pass transactions.
 ownership in `ego_core::Battle`, including combat rules, mutable actor state,
 action execution, lifecycle, battle facts, tactical AI and snapshots.
 `ego_gdext` translates values and maintains live bridge identities. GDScript
-retains content composition, campaign, progression, presentation and native
+retains content composition, presentation and native
 simulation adapters. Python remains an independent reference, not a selectable
 backend. The closeout records remaining extension-point limitations and
 measured boundary overhead.
@@ -205,10 +205,23 @@ Two kinds of proof are required:
 A matching final state can hide a different random call, path tie-break or
 status-expiry order. Ordered traces expose the first divergence.
 
+## Campaign and progression ownership (CX-043)
+
+The accepted [CX-043 migration](CX043_STRATEGIC_PROGRESSION.md) transfers
+strategic, contested and province campaign authority to
+`native/rust/ego_core/src/campaign/`, and expedition, reward, advancement,
+medal and decision authority to `native/rust/ego_core/src/progression/`.
+GDScript campaign and progression classes are native-backed facades,
+content-composition adapters and live-session coordinators. Detached
+views are not authoritative simulation inputs. Native publication and
+checkpoint replay retain existing lifecycle, identity and RNG semantics.
+Presentation, authored definitions, content loading and persistence I/O
+remain outside the pure simulation crate.
+
 ## Native strategic campaign (CX-028)
 
-`core/campaign/strategic_campaign.gd` is the headless authority for the six-province
-native campaign. The composition root injects the trusted project-authored values
+`core/campaign/strategic_campaign.gd` exposes the native Rust authority for
+the six-province campaign. The composition root injects the trusted project-authored values
 from `content/campaign/native_campaign.gd`; core performs no file or scene access.
 `query`, `travel`, `build`, `recover`, `recruit`, `finish`, and `abandon` are the shared UI/test
 command surface. Returned content, snapshots, and checkpoint values are detached.
@@ -261,7 +274,7 @@ committed-action bounds and bonus eligibility in the conservative gold ceiling.
 
 ## Contested strategic campaign (CX-033)
 
-`ContestedCampaign` is the injected authority for faction treasuries, province
+The native model exposed through `ContestedCampaign` owns faction treasuries, province
 control/buildings, independently identified armies, living unit containers and
 persistent casualties. `contested_validation.gd` validates both authored graphs
 and detached checkpoint replacements. `strategic_policy.gd` chooses legal visible
@@ -296,9 +309,10 @@ strategic rules, with no expansion of original compatibility or Python scope.
 ## Province campaign extension (CX-034)
 
 `ContestedCampaign.create` selects the authored province extension. The
-`core/campaign/province_campaign.gd` model, province validation/checkpoint modules and
-`content/campaign/province_campaign.gd` own the added knowledge, economy,
-settlement, hero and site state. The same campaign encounter and rival cursor
+native campaign model owns the added knowledge, economy, settlement,
+hero and site state. GDScript campaign facades and validation/checkpoint
+adapters expose it; `content/campaign/province_campaign.gd` supplies
+authored definitions. The same campaign encounter and rival cursor
 serve the production command path; faction views redact unknown information
 before either UI or rival policy consumes it. Presentation does not supply
 mechanical values. Native rules and exact authored values are documented in the
