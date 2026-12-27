@@ -131,20 +131,48 @@ func negotiations() -> void:
 		ContestedCampaign.from_checkpoint(c, m.checkpoint().data).ok,
 		"terminal negotiation and neutral identities persist"
 	)
-	# Changed funds/control/position invalidate the entire quote, not just the button.
+	# Detached projections never feed authoritative quote terms or commands.
+	var paid_config := c.duplicate(true)
+	paid_config.factions.azure.crystals = 10
 	for field in ["funds", "position", "owner"]:
-		var fresh := ContestedCampaign.create(c)
+		var fresh := ContestedCampaign.create(paid_config)
 		suite.issue(fresh, {"op": "travel", "army": "azure-first", "to": "quarry"})
 		var quote: Dictionary = fresh.encounter_choice()
+		var authoritative: Dictionary = fresh.snapshot()
+		var detached: Dictionary = fresh.snapshot()
+		var detached_quote: Dictionary = fresh.encounter_choice()
 		match field:
 			"funds":
-				fresh._state.factions.azure.gold += 1
+				detached.factions.azure.gold += 1
 			"position":
-				fresh._state.armies["azure-first"].province = "ford"
+				detached.armies["azure-first"].province = "ford"
 			"owner":
-				fresh._state.provinces.quarry.owner = "crimson"
-		suite.refused(fresh, {"op": "decide", "choice": "fight", "token": quote.token})
-		suite.refused(fresh, {"op": "decide", "choice": "negotiate", "token": quote.token})
+				detached.provinces.quarry.owner = "crimson"
+		suite.check(
+			(
+				fresh.snapshot() == authoritative
+				and fresh.encounter_choice() == detached_quote
+				and detached != authoritative
+			),
+			"detached projection edits are not authority: " + field
+		)
+		# A quote produced under genuinely different authoritative terms is stale.
+		var other := ContestedCampaign.create(paid_config)
+		var built := other.execute({"op": "build", "id": "market", "province": "home"})
+		suite.check(built.ok, "authoritative term change setup: " + field)
+		suite.issue(other, {"op": "travel", "army": "azure-first", "to": "quarry"})
+		var other_quote: Dictionary = other.encounter_choice()
+		suite.check(
+			(
+				other_quote.token != quote.token
+				and other.snapshot().factions.azure.gold < fresh.snapshot().factions.azure.gold
+			),
+			"authoritative terms differ: " + field
+		)
+		suite.refused(fresh, {"op": "decide", "choice": "fight", "token": other_quote.token})
+		suite.refused(fresh, {"op": "decide", "choice": "negotiate", "token": quote.token + ":stale"})
+		suite.check(fresh.snapshot() == authoritative, "stale terms or token leave state unchanged")
+		suite.decide(fresh, "negotiate")
 
 
 func guard_losses_and_abandon() -> void:

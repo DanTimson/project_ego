@@ -7,8 +7,12 @@ use godot::prelude::*;
 
 mod activation;
 mod battle;
+mod campaign;
 mod command;
+mod digest;
 mod exact;
+mod ordered;
+mod progression;
 mod schedule;
 mod spatial;
 

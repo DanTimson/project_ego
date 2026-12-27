@@ -1,17 +1,20 @@
 extends RefCounted
 
-## Opt-in XP outcome for a single roster engagement. Uses existing tactical
-## commands. No authored campaign rewards and no partial progression commits.
+## Opt-in XP outcome for a single roster engagement. Deployment composition and
+## projection stay here; participant validation, outcome collection and XP
+## distribution live in native progression authority.
 const Profile = preload("res://core/progression/documented_profile.gd")
-const XP = preload("res://core/progression/battle_experience.gd")
-const NH = "nh-26.0620.f01"
-const STATS = ["attack", "defence", "resist", "ranged_attack", "ranged_defence",
+const Digest = preload("res://core/campaign/campaign_digest.gd")
+const NH := "nh-26.0620.f01"
+const STATS := ["attack", "defence", "resist", "ranged_attack", "ranged_defence",
 	"shooting_range", "ammo", "counter", "speed", "max_life", "morale", "max_stamina", "life"]
 var session: ManualBattleSession
 var _profile: Profile
 var _definitions := {}
 var _spec: Dictionary
 var _closed := false
+var _native = EgoProgressionEncounter.new()
+var _digest := Digest.new()
 
 
 ## Input: already resolved entities, not raw records or arbitrary scenario specs.
@@ -35,9 +38,14 @@ func open_roster(profile: Profile, battle: String, seed_value: int, groups: Arra
 		return {"ok": false, "error": scenario.construction_error}
 	if not scenario.enable_battle_facts():
 		return {"ok": false, "error": "cannot enable battle accounting"}
+	if not bool(_native.configure(setup.definitions, profile.rules(),
+			String(scenario.spec.name), String(scenario.spec.profile),
+			scenario.spec.content)):
+		return {"ok": false, "error": "invalid encounter configuration"}
 	_definitions = setup.definitions
 	_profile = profile
 	_spec = scenario.spec.duplicate(true)
+	_closed = false
 	session = ManualBattleSession.new(scenario)
 	return session.begin()
 
@@ -58,8 +66,9 @@ static func _compose(groups: Array, snapshot: String) -> Dictionary:
 			var key := _projection(u, snapshot, pack)
 			if key == "":
 				return {"ok": false, "error": "unsupported tactical definition: " + u.def}
-			var fact := {"def": u.def, "projection": key, "level": u.level, "base_xp": u.base_xp,
-				"hero": u.hero, "summoned": u.get("summoned", false)}
+			var fact := {"def": u.def, "projection": key, "side": sides.size(),
+				"level": u.level, "base_xp": u.base_xp, "hero": u.hero,
+				"summoned": u.get("summoned", false)}
 			if u.hero:
 				fact.army_bonus = u.army_bonus
 				fact.personal_bonus = u.personal_bonus
@@ -123,45 +132,44 @@ static func _model(u: Dictionary) -> Dictionary:
 	return model
 
 
-## Read-only prepare step. A failed progression transaction can retry it.
-func preview_outcome() -> Dictionary:
-	if _closed or not session or not session.battle_complete() or session.scenario.spec != _spec:
+func _hasher() -> Callable:
+	return Callable(_digest, "sha256_hex")
+
+
+func _observe(result: Dictionary) -> Dictionary:
+	var units := {}
+	for id in result.participants:
+		var unit: Combatant = session.scenario.units[id]
+		units[id] = {"content_id": unit.content_id, "discarded": unit.discarded,
+			"battle_owned": unit.battle_owned,
+			"original_definition_empty": unit.original_definition.is_empty(),
+			"life": unit.life}
+	return {"participants": result.participants, "units": units}
+
+
+func _preview(collecting: bool) -> Dictionary:
+	if _closed or not session or not session.battle_complete() \
+			or session.scenario.spec != _spec:
 		return {"ok": false, "error": "closed, altered or unfinished battle"}
 	var result := session.scenario.battle_facts()
 	if not result.ok:
 		return result
-	var army := {}
-	var enemies := []
-	for id in result.participants:
-		var unit: Combatant = session.scenario.units[id]
-		var row: Dictionary = result.participants[id]
-		if unit.content_id != _definitions[id].projection or unit.discarded or unit.battle_owned \
-				or not unit.original_definition.is_empty():
-			return {"ok": false, "error": "changed participant"}
-		row.merge(_definitions[id])
-		row.life = unit.life
-		row.rounds = row.end_round - row.start_round + 1
-		if row.side == 1:
-			enemies.append(row)
-		else:
-			# Provisional: give retaliation the same activity credit as initiated melee.
-			army[id] = row.duplicate()
-			army[id].melee_damage += row.counter_damage
-			army[id].melee_kills += row.counter_kills
+	var observation := _observe(result)
 	var winner := session.winning_side_id()
-	var payout := {"ok": true, "awards": {}}
-	if _spec.profile == "genesis":
-		payout = XP.distribute(_profile, winner == 0, enemies, army)
-	if not payout.ok:
-		return payout
-	return {"ok": true, "winner": winner, "battle": _spec.name, "xp": payout,
-		"content": _spec.content.duplicate(true), "participants": result.participants}
+	if collecting:
+		var outcome: Dictionary = _native.collect(observation, winner, _hasher())
+		if bool(outcome.get("ok", false)):
+			_closed = true
+		return outcome
+	return _native.preview(observation, winner, _hasher())
+
+
+## Read-only prepare step. A failed progression transaction can retry it.
+func preview_outcome() -> Dictionary:
+	return _preview(false)
 
 
 ## Preserve standalone apply-once collection. The expedition consumes only
 ## after all progression effects have succeeded on a detached queue.
 func collect() -> Dictionary:
-	var outcome := preview_outcome()
-	if outcome.ok:
-		_closed = true
-	return outcome
+	return _preview(true)

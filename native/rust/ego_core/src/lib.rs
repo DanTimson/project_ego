@@ -3,10 +3,14 @@
 pub mod activation;
 pub mod battle;
 pub mod bridge;
+pub mod campaign;
+pub mod canonical;
 pub mod combatant;
 pub mod command;
 pub mod grid;
 pub mod modifier;
+pub mod ordered;
+pub mod progression;
 pub mod rng;
 pub mod rules;
 pub mod schedule;

@@ -118,75 +118,29 @@ static func load_unit(snapshot: String, number: int) -> Dictionary:
 	return unit if unit.exp_mod > 0 and _schedule(unit, snapshot, row) else {}
 
 
-static func _eligible(unit: Dictionary, key: String, unsupported: Array) -> bool:
-	var effect: Dictionary = unit.upgrade_defs.get(key, {})
-	if effect.is_empty():
-		unsupported.append(key + ": outside scalar upgrade subset")
-		return false
-	if effect.once and unit.upgrades.has(key):
-		return false
-	if effect.need == 0:
-		return true
-	for earlier in unit.upgrades:
-		if unit.upgrade_defs[earlier].opcode == effect.need:
-			return true
-	return false
-
-
 static func _weights(unit: Dictionary, policy: String, unsupported: Array) -> Dictionary:
-	var pool := {}
-	for i in mini(unit.level + 1, unit.schedule.size()):
-		for pair in unit.schedule[i]:
-			if pair[1] > 0:
-				var prior: int = pool.get(pair[0], 0) if policy == "cumulative" else 0
-				pool[pair[0]] = prior + pair[1]
-	for key in pool.keys():
-		if not _eligible(unit, key, unsupported):
-			pool.erase(key)
-	return pool
-
-
-static func _draw(weights: Dictionary, rng: RandomNumberGenerator) -> String:
-	var total := 0
-	for key in weights:
-		total += weights[key]
-	var roll := rng.randi_range(0, total - 1)
-	for key in weights:
-		roll -= weights[key]
-		if roll < 0:
-			return key
-	return ""
+	var result: Dictionary = EgoProgressionRules.new().units_weights(unit, policy)
+	if not bool(result.get("ok", false)):
+		return {}
+	for message in result.get("unsupported", []):
+		unsupported.append(message)
+	return result.get("weights", {})
 
 
 static func offer(unit: Dictionary, rules: Dictionary, seed_value: int) -> Dictionary:
-	var result := {"choices": [], "labels": {}, "unsupported": []}
-	var pool := _weights(unit, rules.get("weighting", "cumulative"), result.unsupported)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("unit.offer:%d" % seed_value)
-	while result.choices.size() < 2 and not pool.is_empty():
-		var key := _draw(pool, rng)
-		pool.erase(key)
-		result.choices.append(key)
-		var effect: Dictionary = unit.upgrade_defs[key]
-		result.labels[key] = "%s +%d" % [STATS[effect.opcode].capitalize(), effect.power]
-	return result
+	return EgoProgressionRules.new().units_offer(unit, rules, seed_value)
 
 
 static func auto_pick(choices: Array, seed_value: int) -> String:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("unit.auto:%d" % seed_value)
-	return "" if choices.is_empty() else choices[rng.randi_range(0, choices.size() - 1)]
+	return EgoProgressionRules.new().units_auto_pick(choices, seed_value)
 
 
 ## Caller verifies the XP, cap and membership in the frozen offer.
 static func apply(unit: Dictionary, choice: String) -> bool:
-	if not _weights(unit, "cumulative", []).has(choice):
+	var result: Dictionary = EgoProgressionRules.new().units_apply(unit, choice)
+	if not bool(result.get("ok", false)):
 		return false
-	var effect: Dictionary = unit.upgrade_defs[choice]
-	var stat: String = STATS[effect.opcode]
-	unit.upgrades.append(choice)
-	unit.level += 1
-	unit[stat] += effect.power
-	if stat == "max_life":
-		unit.life += effect.power
+	var updated: Dictionary = result.unit
+	for key in updated:
+		unit[key] = updated[key]
 	return true

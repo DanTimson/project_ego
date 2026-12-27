@@ -193,18 +193,22 @@ func oversized_save_preserves_slot() -> void:
 	var store := CampaignCheckpointStore.new("user://cx034-budget-%d.json" % Time.get_ticks_usec())
 	suite.check(store.save_campaign(model).ok, "write baseline province checkpoint")
 	var original := FileAccess.get_file_as_string(store.path)
-	var commands: Array = []
-	commands.resize(2049)
-	commands.fill({"op": "end_phase"})
-	# Inject an over-bound completed transcript without playing thousands of turns.
-	model._journal.append({"op": "finish", "commands": commands})
+	# Produce a real over-bound authoritative journal through production commands.
+	var units: Array = model.members("azure-first")
+	var order := {"op": "order", "army": "azure-first", "units": units}
+	var applied := true
+	for i in 2001:
+		if not model.execute(order).ok:
+			applied = false
+			break
+	suite.check(applied, "real over-bound command journal built")
 	var result := store.save_campaign(model)
 	suite.check(
 		not result.ok
-		and result.reason.contains("transcript")
+		and result.reason.contains("journal")
 		and FileAccess.get_file_as_string(store.path) == original
 		and store.load_campaign(c, true).ok,
-		"oversized checkpoint refuses before replacing the previous readable slot"
+		"over-bound export refuses before replacing the previous readable slot"
 	)
 	DirAccess.remove_absolute(store.path)
 
