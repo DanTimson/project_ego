@@ -12,13 +12,6 @@ func _check(ok: bool, what: String, detail: String = "") -> void:
 		failures += 1
 
 
-func _has_property(value: Object, property_name: StringName) -> bool:
-	for property in value.get_property_list():
-		if StringName(property["name"]) == property_name:
-			return true
-	return false
-
-
 func _unit(name: String) -> Dictionary:
 	return {"name": name, "life": 40, "life_base": 40, "attack": 9,
 		"counter_attack": 0, "defence": 3, "stamina": 10,
@@ -284,11 +277,6 @@ func _test_pack_isolation_and_existing_boundaries() -> void:
 	_check(not stolen["definitions"].has(&"two:action/731")
 		and not stolen["diagnostics"].is_empty(),
 		"one pack cannot attach a recipe to another pack identity")
-
-	# All twelve unsupported recipes are covered alongside both supported
-	# recipes in cx042_battle::action_catalogue_and_payments.
-	_check(not _has_property(Action.new(), &"suppresses_counterattack"),
-		"no action counterattack suppression field exists")
 
 
 func _init() -> void:

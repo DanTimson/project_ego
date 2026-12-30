@@ -28,8 +28,8 @@ func _check(ok: bool, what: String, detail: String = "") -> void:
 ## Write the fixture's pack to user:// so ContentDb loads it the ordinary way,
 ## rather than through a test-only construction path that could diverge from
 ## how packs are really loaded.
-func _write_pack(fx: Dictionary) -> String:
-	var dir := "user://roster_fixture_pack"
+func _write_pack(fx: Dictionary, folder: String = "roster_fixture_pack") -> String:
+	var dir := "user://" + folder
 	DirAccess.make_dir_recursive_absolute(dir.path_join("data"))
 	var f := FileAccess.open(dir.path_join("bindings.json"), FileAccess.WRITE)
 	f.store_string(JSON.stringify({"pack": String(fx["pack"]),
@@ -122,6 +122,27 @@ func _init() -> void:
 						i, m.ability, m.handler, int(w["ability"]),
 						String(w["handler"])]
 		_check(ok, "%s modifiers" % content_id, detail)
+
+	print("\n[3b] compound row powers follow their declared quantities")
+	var distinct: Dictionary = fx.duplicate(true)
+	distinct["pack"] = "fixture_power_pack"
+	for row in distinct["tables"]["unit_upg"]:
+		if int(row["index"]) == 11:
+			row["Quantity"] = [2, 4, 6]
+	var dir2 := _write_pack(distinct, "roster_fixture_power_pack")
+	var db2 := ContentDb.load_pack(String(distinct["pack"]), dir2, reg, {
+		"unit": "unit.json", "unit_upg": "unit_upg.json",
+		"ability_num": "ability_num.json"})
+	var r2 := Roster.new(db2)
+	var powered := r2.build("fixture_power_pack:unit/1")
+	var got_powers := []
+	if powered != null:
+		for m in powered.unit.modifiers:
+			got_powers.append([m.ability, m.power])
+	# Row 10 declares Quantity 2 for ability 4; row 11 declares [1, 60, 30]
+	# with [2, 4, 6]; ability 30 is unbound in this fixture.
+	_check(powered != null and got_powers == [[4, 2], [1, 2], [60, 4]],
+		"parallel opcodes keep their declared per-opcode powers", str(got_powers))
 
 	print("\n[4] failures are reported, never silently dropped")
 	for content_id in fx["built"]:

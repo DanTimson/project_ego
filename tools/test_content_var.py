@@ -31,6 +31,13 @@ def test_source_fold(tmp_path):
     catalog.records.clear()
     with pytest.raises(ValueError, match="ability_num.Number"):
         C.validate(unit, upgrades, catalog)
+    duplicate_catalog = parse(tmp_path / "catalog_duplicate",
+        "/1\nNumber: 7\n/2\nNumber: 7")
+    with pytest.raises(ValueError):
+        C.validate(unit, upgrades, duplicate_catalog)
+    empty_level = E.Record(index=1, fields={"Lvl 01 upgrades": []})
+    with pytest.raises(ValueError):
+        options.level_rows(empty_level, 1)
     upgrades.records.pop()
     with pytest.raises(ValueError, match="missing unit_upg"):
         options.schedules(unit, upgrades)
@@ -45,3 +52,6 @@ def test_order(tmp_path):
     assert source == "".join(e["raw"] for e in data["ordered_globals"] + data["ordered_records"])
     with pytest.raises(ValueError, match="warning"):
         C.classify(table)
+    prefix = parse(tmp_path / "prefix.var", "Quantity: 2\n/1\nName: A;\n/2\nName: B;")
+    assert prefix.warnings
+    assert C.classify(prefix) == prefix.warnings

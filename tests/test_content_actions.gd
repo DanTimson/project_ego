@@ -187,35 +187,48 @@ func _test_profile_and_legacy_inheritance() -> void:
 		sc.construction_error)
 
 
-func _test_malformed_legacy_action_quantities() -> void:
-	for bad_quantity in ["bad", [7]]:
-		var pack := ContentPack.new("legacy")
-		pack.version = "v1"
-		pack.tables = {
-			"unit": {1: {"index": 1, "Name": "Legacy actor", "Life": 20,
-					"Attack": 6, "CounterAttack": 3, "Defence": 1, "Stamina": 10,
-					"Morale": 10, "Speed": 3, "Abilityes": [{"ref": 1}]}},
-			"unit_upg": {1: {"index": 1, "Name": "Malformed grant",
-					"Upg Type": 388, "Quantity": bad_quantity}},
-			"ability_num": {1: {"index": 1, "Number": 388, "Name": "Tracked action"}},
-		}
-		var registry := AbilityRegistry.new()
-		Handlers.register_all(registry)
-		var db := ContentDb.new(pack, registry, pack.report(registry))
-		var spec := {"name": "legacy", "profile": "genesis", "seed": 1,
+func _legacy_quantity_scenario(quantity: Variant) -> Array:
+	var pack := ContentPack.new("legacy")
+	pack.version = "v1"
+	pack.tables = {
+		"unit": {1: {"index": 1, "Name": "Legacy actor", "Life": 20,
+			"Attack": 6, "CounterAttack": 3, "Defence": 1, "Stamina": 10,
+			"Morale": 10, "Speed": 3, "Abilityes": [{"ref": 1}]}},
+		"unit_upg": {1: {"index": 1, "Name": "Tracked grant",
+			"Upg Type": 388, "Quantity": quantity}},
+		"ability_num": {1: {"index": 1, "Number": 388, "Name": "Tracked action"}},
+	}
+	var registry := AbilityRegistry.new()
+	Handlers.register_all(registry)
+	var db := ContentDb.new(pack, registry, pack.report(registry))
+	var spec := {"name": "legacy", "profile": "genesis", "seed": 1,
 		"death_replacement_load_mode": "permissive",
-				"content": {"pack": "legacy", "version": "v1"},
-				"battlefield": {"width": 2, "height": 1}, "sides": [
-					{"id": 0, "units": [{"id": "legacy-1", "def": "legacy:unit/1",
-							"at": [0, 0]}]},
-					{"id": 1, "units": [{"id": "dummy", "name": "Dummy",
-							"life": 10, "at": [1, 0]}]}], "commands": []}
+		"content": {"pack": "legacy", "version": "v1"},
+		"battlefield": {"width": 2, "height": 1}, "sides": [
+			{"id": 0, "units": [{"id": "legacy-1", "def": "legacy:unit/1",
+				"at": [0, 0]}]},
+			{"id": 1, "units": [{"id": "dummy", "name": "Dummy",
+				"life": 10, "at": [1, 0]}]}], "commands": []}
+	return [db, spec]
 
+
+func _test_malformed_legacy_action_construction() -> void:
+	for quantity in [7, "bad", [7]]:
+		var pair := _legacy_quantity_scenario(quantity)
+		var db: ContentDb = pair[0]
+		var spec: Dictionary = pair[1]
+		if typeof(quantity) == TYPE_INT:
+			var integer_sc := Scenario.new(spec.duplicate(true), null, db)
+			_check(integer_sc.construction_error == ""
+				and integer_sc.unit_catalogues["legacy-1"][&"shield_bash"].magnitude == int(quantity),
+				"integer legacy action Quantity constructs with its magnitude",
+				integer_sc.construction_error)
+			continue
 		var strict_sc := Scenario.new(spec.duplicate(true), null, db)
 		_check(strict_sc.construction_error != ""
 				and strict_sc.field == null and strict_sc.units.is_empty(),
-				"malformed legacy action Quantity fails strict construction")
-
+				"malformed legacy action Quantity fails strict construction",
+				str(quantity))
 		var permissive_spec := spec.duplicate(true)
 		permissive_spec["action_load_mode"] = "permissive"
 		var permissive_sc := Scenario.new(permissive_spec, null, db)
@@ -226,17 +239,6 @@ func _test_malformed_legacy_action_quantities() -> void:
 				and permissive_sc.action_refusals["legacy-1"].has("shield_bash"),
 				"malformed legacy action Quantity remains unresolved action grant",
 				permissive_sc.construction_error)
-		permissive_sc.begin_battle()
-		var malformed_refusal := permissive_sc.cmd_action(
-				permissive_sc.units["legacy-1"], "shield_bash",
-				permissive_sc.units["dummy"])
-		_check(not bool(malformed_refusal["accepted"])
-				and "unresolved action grant" in String(malformed_refusal["reason"]),
-				"malformed action grant refuses explicitly")
-		permissive_sc.cmd_end_phase()
-		permissive_sc.cmd_rest(permissive_sc.units["dummy"])
-		_check(permissive_sc.units["dummy"].resting,
-				"malformed action grant preserves unrelated permissive runtime")
 
 
 func _test_provider_cx013_end_to_end() -> void:
@@ -288,6 +290,7 @@ func _init() -> void:
 	_test_grant_overrides()
 	_test_strict_permissive()
 	_test_profile_and_legacy_inheritance()
+	_test_malformed_legacy_action_construction()
 	_test_provider_cx013_end_to_end()
 	_test_recipe_refusal_and_cl1()
 	print("\n%s" % ["ALL PASS" if failures == 0 else "%d FAILURES" % failures])

@@ -828,6 +828,19 @@ fn action_catalogue_and_payments() {
 }
 
 #[test]
+fn valid_action_scales_pair_is_accepted() {
+    let mut spec = rng_attack_spec("native");
+    spec["actions"] = json!([
+        {"id": "scaled_strike", "name": "Scaled", "target": "enemy_melee",
+         "scales": [["identity", 2]]}
+    ]);
+    let battle = Battle::build(&spec);
+    assert_eq!(battle.construction_error, "");
+    let action = battle.actions.get("scaled_strike").unwrap();
+    assert_eq!(action.scales.get("identity"), Some(&2.0));
+}
+
+#[test]
 fn opening_instance_lifetime() {
     use ego_core::rules::{death_lifecycle as death, statuses};
     use ego_core::status::Status;
@@ -958,6 +971,26 @@ fn snapshot_restores_continuation_state_and_behavior() {
         battle.opening_restriction_description("a")
     );
 
+    let mut battle_clone = battle.clone();
+    let mut restored_attack = Battle::default();
+    restored_attack.restore(&snapshot).unwrap();
+    let attack = Command {
+        op: "attack".to_string(),
+        unit: Some("a".to_string()),
+        target: Some("b".to_string()),
+        ..Command::default()
+    };
+    let original_reply = battle_clone.execute_command(&attack);
+    let restored_reply = restored_attack.execute_command(&attack);
+    assert!(original_reply.accepted && restored_reply.accepted);
+    assert_eq!(battle_clone.battle_facts(), restored_attack.battle_facts());
+    assert!(
+        restored_attack.battle_facts()["participants"]["a"]["melee_damage"]
+            .as_i64()
+            .unwrap_or(0)
+            > 0
+    );
+
     let follow = [
         Command {
             op: "move".to_string(),
@@ -1049,6 +1082,19 @@ fn restore_rejects_invalid_occupancy_atomically() {
     assert!(target.restore_from_exact(&exact).is_err());
     assert_eq!(target.snapshot(), before);
     assert_eq!(target.final_state(), source.final_state());
+
+    let mut outside = source.snapshot();
+    let width = outside["field"]["width"].as_i64().unwrap();
+    let row = 0_i64;
+    let col = width;
+    let q = col - (row - (row & 1)) / 2;
+    outside["field"]["tiles"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"q": q, "r": row, "bf_object": 1, "move_cost": 1, "stam_cost": 0}));
+    let outside_exact = ExactValue::from_json(&outside).unwrap();
+    assert!(target.restore_from_exact(&outside_exact).is_err());
+    assert_eq!(target.snapshot(), before);
 }
 
 fn rng_attack_spec(profile: &str) -> Value {
@@ -1083,6 +1129,65 @@ fn end_phase_command() -> Command {
         op: "end_phase".to_string(),
         ..Command::default()
     }
+}
+
+#[test]
+fn plan_move_negative_budget_distinguishes_passable_goal_cost() {
+    use ego_core::Hex;
+    use ego_core::activation::Activation;
+    use ego_core::command::{MovePlanResult, MoveRefusal, plan_move};
+    use ego_core::spatial::Spatial;
+    // Supported movement behavior: a normal budget spends the declared tile cost.
+    let spec = json!({
+        "name": "movement cost budget", "profile": "native", "seed": 7,
+        "battlefield": {"width": 4, "height": 2, "tiles": [
+            {"col": 1, "row": 0, "move_cost": 2, "stam_cost": 0}
+        ]},
+        "sides": [
+            {"id": 0, "is_attacker": true, "leader_initiative": 2, "units": [
+                {"id": "mover", "at": [0, 0], "attack": 4, "counter_attack": 0,
+                 "defence": 1, "life": 20, "stamina": 10, "stamina_base": 10,
+                 "morale": 10, "speed": 2},
+                {"id": "other", "at": [3, 0], "attack": 4, "counter_attack": 0,
+                 "defence": 1, "life": 20, "stamina": 10, "stamina_base": 10,
+                 "morale": 10, "speed": 1}]},
+            {"id": 1, "leader_initiative": 1, "units": [
+                {"id": "target", "at": [3, 1], "attack": 4, "counter_attack": 0,
+                 "defence": 1, "life": 20, "stamina": 10, "stamina_base": 10,
+                 "morale": 10, "speed": 1}]}
+        ]
+    });
+    let mut battle = Battle::build(&spec);
+    assert!(
+        battle.construction_error.is_empty(),
+        "{}",
+        battle.construction_error
+    );
+    battle.begin_battle().unwrap();
+    let move_cmd = Command {
+        op: "move".to_string(),
+        unit: Some("mover".to_string()),
+        to: Some([1, 0]),
+        ..Command::default()
+    };
+    let reply = battle.execute_command(&move_cmd);
+    assert!(reply.accepted, "{}", reply.reason);
+    assert_eq!(battle.unit("mover").unwrap().movement_remaining(), 0);
+    assert_eq!(battle.unit_position("mover"), Some(Hex(1, 0)));
+
+    // DESIGN_REVIEW: negative remaining movement is not produced by supported
+    // Battle commands; this direct Activation setup isolates the internal
+    // negative-budget arithmetic branch without asserting a gameplay contract.
+    let mut spatial = Spatial::new(3, 2).unwrap();
+    let start = Hex(0, 0);
+    let goal = Hex(1, 0);
+    spatial.set_move_cost(goal, 2);
+    let mut activation = Activation::new();
+    activation.set_movement_remaining(-1);
+    assert_eq!(
+        plan_move(&spatial, &activation, start, goal, false).unwrap(),
+        MovePlanResult::Refused(MoveRefusal::LacksMovement)
+    );
 }
 
 #[test]

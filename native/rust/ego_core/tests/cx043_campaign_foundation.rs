@@ -318,8 +318,15 @@ fn roster_snapshot_and_apply_match_sealed_probe_vectors() {
         receipt.get("revision").and_then(OrderedValue::as_i64),
         Some(1)
     );
+    assert_eq!(roster.revision(), 1, "apply advances the roster revision");
+    assert_eq!(
+        Some(roster.revision()),
+        receipt.get("revision").and_then(OrderedValue::as_i64),
+        "roster revision matches the published receipt"
+    );
     assert_eq!(roster.snapshot(), json(FORD_ROSTER_JSON));
     assert_eq!(roster.apply(&outcome).unwrap(), receipt);
+    assert_eq!(roster.revision(), 1, "exact retry advances no further");
 }
 
 #[test]

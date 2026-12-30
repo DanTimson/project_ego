@@ -295,8 +295,99 @@ func _public_path_native_authority() -> void:
 		"native battle advanced (round %d)" % scenario._battle.round_number())
 	_check(result["log"] == scenario._battle.log(),
 		"public log is the native log, not a GDScript re-derivation")
-	_check(scenario.final_state() == scenario._battle.final_state(),
-		"public final state is the native final state")
+	var public_final: Dictionary = scenario.final_state()
+	var result_final: Dictionary = result["final"]
+	_check(_canonical(public_final) == _canonical(result_final),
+		"public final state matches separately returned run final")
+	_check(not public_final.is_empty() and public_final.size() == scenario.units.size(),
+		"public final state reports every live unit")
+	var projections_match := true
+	var histories_present := true
+	var populated_histories := 0
+	for unit_id in scenario.units:
+		var unit: Combatant = scenario.units[unit_id]
+		var observed: Dictionary = public_final.get(unit_id, {})
+		if not observed.has("life") or not observed.has("alive") \
+				or not observed.has("stamina") or not observed.has("ammo") \
+				or not observed.has("movement_remaining") \
+				or not observed.has("steps_this_round") \
+				or not observed.has("action_spent") or not observed.has("at") \
+				or not observed.has("damage_received"):
+			projections_match = false
+			histories_present = false
+			continue
+		var offset := scenario.unit_position_offset(unit)
+		var expected_at := "%d,%d" % [offset.x, offset.y] \
+			if offset.x >= 0 and offset.y >= 0 else "-"
+		if int(observed["life"]) != unit.life \
+				or bool(observed["alive"]) != unit.alive \
+				or int(observed["stamina"]) != unit.stamina \
+				or int(observed["ammo"]) != unit.ammo \
+				or int(observed["movement_remaining"]) != unit.movement_remaining \
+				or int(observed["steps_this_round"]) != unit.steps_this_round \
+				or bool(observed["action_spent"]) != unit.action_spent \
+				or (unit.alive and String(observed["at"]) != expected_at):
+			projections_match = false
+		var history: Variant = observed["damage_received"]
+		if typeof(history) != TYPE_ARRAY or (history as Array).size() != 4:
+			histories_present = false
+			continue
+		var history_total := 0
+		var history_ints := true
+		for amount in (history as Array):
+			if typeof(amount) != TYPE_INT:
+				history_ints = false
+			else:
+				history_total += int(amount)
+		if not history_ints \
+				or _canonical(history) != _canonical(unit.damage_received):
+			histories_present = false
+		elif history_total > 0:
+			populated_histories += 1
+	_check(projections_match, "public final state matches live unit projections")
+	_check(histories_present and populated_histories > 0,
+		"public final state carries populated damage histories (%d units)" % populated_histories)
+
+	var command_spec := {
+		"name": "public command effect", "profile": "native", "seed": 42,
+		"battlefield": {"width": 4, "height": 2},
+		"sides": [
+			{"id": 0, "is_attacker": true, "leader_initiative": 2, "units": [
+				{"id": "a", "name": "A", "at": [0, 0], "attack": 8,
+					"counter_attack": 0, "defence": 1, "life": 30, "stamina": 10,
+					"speed": 3, "morale": 10}]},
+			{"id": 1, "leader_initiative": 1, "units": [
+				{"id": "b", "name": "B", "at": [1, 0], "attack": 5,
+					"counter_attack": 4, "defence": 1, "life": 30, "stamina": 10,
+					"speed": 2, "morale": 10}]},
+		],
+	}
+	var mover := Scenario.new(command_spec.duplicate(true))
+	_check(mover.construction_error == "" and bool(mover.begin_battle().get("ok", false)),
+		"command witness battle begins")
+	var mover_unit: Combatant = mover.units["a"]
+	var before_move := mover_unit.movement_remaining
+	var moved: Dictionary = mover.cmd_move(mover_unit, 0, 1)
+	var moved_final: Dictionary = mover.final_state()
+	var moved_state: Dictionary = moved_final.get("a", {})
+	_check(bool(moved.get("accepted", false))
+		and String(moved_state.get("at", "")) == "0,1"
+		and mover_unit.movement_remaining == before_move - 1
+		and mover.unit_position_offset(mover_unit) == Vector2i(0, 1),
+		"public move command changes reported final position and spends tile cost")
+
+	var first_id := String(scenario.units.keys()[0])
+	var baseline_life := (scenario.units[first_id] as Combatant).life
+	var detached_final: Dictionary = scenario.final_state()
+	var detached_state: Dictionary = detached_final.get(first_id, {})
+	detached_state["life"] = 888888
+	var detached_run_final: Dictionary = result["final"]
+	var detached_run_state: Dictionary = detached_run_final.get(first_id, {})
+	detached_run_state["life"] = 777777
+	var after_mutation: Dictionary = scenario.final_state().get(first_id, {})
+	_check(int(after_mutation.get("life", -1)) == baseline_life
+		and (scenario.units[first_id] as Combatant).life == baseline_life,
+		"detached final results cannot mutate live public state")
 
 
 func _init() -> void:

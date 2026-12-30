@@ -767,7 +767,24 @@ fn ranged_damage_branches() {
         assert_eq!(channel, want_channel, "case {index}");
         let sources = trace_sources(&traces);
         if index == 0 {
-            assert!(sources.contains(&"ranged resistance branch".to_string()) || true);
+            assert!(
+                sources.contains(&"ordinary ranged-defence branch".to_string()),
+                "case {index} uses the ordinary ranged branch"
+            );
+            assert!(
+                !sources.contains(&"ranged resistance branch".to_string()),
+                "case {index} has no resistance branch"
+            );
+        }
+        if index == 1 {
+            assert!(
+                sources.contains(&"ranged resistance branch".to_string()),
+                "case {index} uses the resistance branch"
+            );
+            assert!(
+                !sources.contains(&"ordinary ranged-defence branch".to_string()),
+                "case {index} has no ordinary branch"
+            );
         }
         if index == 3 {
             let halving = sources

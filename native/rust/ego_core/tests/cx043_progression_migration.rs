@@ -790,6 +790,23 @@ fn documented_encounter_preview_and_collection() {
         to_json(&encounter.preview(&bad, 0, &FixedDigest)),
         json(r#"{"ok":false,"error":"changed participant"}"#)
     );
+    let mut changed_identity = observation.clone();
+    if let Some(units) = changed_identity
+        .get_mut("units")
+        .and_then(OrderedValue::as_object_mut)
+        && let Some(unit) = units
+            .get_mut(&"a".to_string())
+            .and_then(OrderedValue::as_object_mut)
+    {
+        unit.insert(
+            "content_id".to_string(),
+            OrderedValue::String("genesis:unit/2".to_string()),
+        );
+    }
+    assert_eq!(
+        to_json(&encounter.preview(&changed_identity, 0, &FixedDigest)),
+        json(r#"{"ok":false,"error":"changed participant"}"#)
+    );
     let collected = encounter.collect(&observation, 0, &FixedDigest);
     assert!(collected.get("ok").and_then(OrderedValue::as_bool) == Some(true));
     assert_eq!(
@@ -895,6 +912,19 @@ fn expedition_lifecycle_and_restore_envelope() {
     assert_eq!(
         checkpoint.get("seed").and_then(OrderedValue::as_i64),
         Some(11)
+    );
+    let expected_identity = profile::identity(Some(&rules), &FixedDigest).unwrap();
+    assert_eq!(
+        checkpoint.get("config").and_then(OrderedValue::as_str),
+        Some(expected_identity.as_str())
+    );
+    assert_eq!(
+        outcome
+            .get("xp")
+            .and_then(|xp| xp.get("config"))
+            .and_then(OrderedValue::as_str),
+        checkpoint.get("config").and_then(OrderedValue::as_str),
+        "payout config and checkpoint provenance share the expedition identity"
     );
     let envelope_value = json(&canonical_json(&checkpoint));
     let envelope = validate_restore_envelope(&envelope_value).unwrap();
@@ -1162,6 +1192,28 @@ fn queue_finalize_and_choose_roll_back_failed_transactions() {
         ),
         ("xp", payout),
     ]);
+    let missing_deferred = mutate_outcome(&good_outcome, |map| {
+        if let Some(awards) = map
+            .get_mut(&"xp".to_string())
+            .and_then(OrderedValue::as_object_mut)
+            .and_then(|xp| xp.get_mut(&"awards".to_string()))
+            .and_then(OrderedValue::as_object_mut)
+            && let Some(guard) = awards
+                .get_mut(&"guard".to_string())
+                .and_then(OrderedValue::as_object_mut)
+        {
+            guard.remove(&"deferred".to_string());
+        }
+    });
+    assert_eq!(
+        to_json(&queue.finalize(&missing_deferred, &FixedDigest)),
+        json(r#"{"ok":false,"error":"Invalid outcome envelope"}"#)
+    );
+    assert_eq!(
+        queue.snapshot(),
+        before,
+        "incomplete award publishes nothing"
+    );
     assert_eq!(
         to_json(&queue.finalize(&good_outcome, &FixedDigest)),
         json(r#"{"ok":true}"#)
@@ -1230,6 +1282,129 @@ fn queue_finalize_and_choose_roll_back_failed_transactions() {
     assert_eq!(
         to_json(&broken_queue.choose(&id, "player", &revision, &other_choice, &FixedDigest)),
         json(r#"{"ok":true}"#)
+    );
+}
+
+fn award_outcome(battle: &str, xp: i64) -> OrderedValue {
+    OrderedValue::object([
+        ("battle", OrderedValue::String(battle.to_string())),
+        ("winner", OrderedValue::Int(0)),
+        ("participants", json(r#"{"guard":{"id":"guard","life":9}}"#)),
+        (
+            "xp",
+            OrderedValue::object([
+                ("ok", OrderedValue::Bool(true)),
+                (
+                    "awards",
+                    OrderedValue::object([(
+                        "guard",
+                        OrderedValue::object([
+                            ("xp", OrderedValue::Int(xp)),
+                            ("deferred", OrderedValue::Bool(false)),
+                        ]),
+                    )]),
+                ),
+            ]),
+        ),
+    ])
+}
+
+#[test]
+fn queue_nh_threshold_and_exhaustion_advance_policy() {
+    let rules = profile::defaults("enhanced");
+    let identity = profile::identity(Some(&rules), &FixedDigest).unwrap();
+    let mut nh = json(SYNTHETIC_NH_UNIT);
+    if let Some(map) = nh.as_object_mut() {
+        map.insert("exp_mod".to_string(), OrderedValue::Int(20));
+    }
+    let nh_party = OrderedValue::Object(OrderedMap::from_iter([("guard".to_string(), nh)]));
+    let unit_row = |queue: &Queue| {
+        queue.pending().as_array().unwrap().iter().any(|row| {
+            row.get("kind").and_then(OrderedValue::as_str) == Some("unit")
+                && row.get("entity").and_then(OrderedValue::as_str) == Some("guard")
+        })
+    };
+    // Sealed NH vector (20, 1) -> 4 (thresholds_match_sealed_vectors).
+    let nh_threshold = 4;
+    assert_eq!(thresholds::unit_nh_260620_f01(20, 1), nh_threshold);
+    let mut at_threshold = Queue::new(&rules, &identity, "source-cx043", 7, &nh_party);
+    assert_eq!(
+        to_json(&at_threshold.finalize(
+            &award_outcome("nh-threshold-ok", nh_threshold),
+            &FixedDigest
+        )),
+        json(r#"{"ok":true}"#)
+    );
+    assert!(
+        unit_row(&at_threshold),
+        "XP at the NH level-0 threshold submits an offer"
+    );
+    let mut below_threshold = Queue::new(&rules, &identity, "source-cx043", 7, &nh_party);
+    assert_eq!(
+        to_json(&below_threshold.finalize(
+            &award_outcome("nh-threshold-low", nh_threshold - 1),
+            &FixedDigest
+        )),
+        json(r#"{"ok":true}"#)
+    );
+    assert!(
+        !unit_row(&below_threshold),
+        "XP below the NH level-0 threshold submits no offer"
+    );
+
+    let mut exhausted_unit = json(SYNTHETIC_UNIT);
+    if let Some(map) = exhausted_unit.as_object_mut() {
+        map.insert("ordinary".to_string(), OrderedValue::Bool(false));
+        map.insert("upgrades".to_string(), json(r#"["genesis:unit_upg/2"]"#));
+        map.insert(
+            "schedule".to_string(),
+            json(r#"[[["genesis:unit_upg/2", 1]]]"#),
+        );
+    }
+    let party = OrderedValue::Object(OrderedMap::from_iter([(
+        "guard".to_string(),
+        exhausted_unit,
+    )]));
+    let mut advance_rules = profile::defaults("enhanced");
+    if let Some(map) = advance_rules.as_object_mut() {
+        map.insert(
+            "exhaustion".to_string(),
+            OrderedValue::String("advance".to_string()),
+        );
+    }
+    let advance_identity = profile::identity(Some(&advance_rules), &FixedDigest).unwrap();
+    let mut advance_queue =
+        Queue::new(&advance_rules, &advance_identity, "source-cx043", 7, &party);
+    assert_eq!(
+        to_json(
+            &advance_queue.finalize(&award_outcome("genesis-exhaust-advance", 20), &FixedDigest)
+        ),
+        json(r#"{"ok":true}"#)
+    );
+    let guard = advance_queue.roster().get(&"guard".to_string()).unwrap();
+    assert_eq!(guard.get("level").and_then(OrderedValue::as_i64), Some(1));
+    assert_eq!(
+        guard
+            .get("upgrades")
+            .and_then(OrderedValue::as_array)
+            .unwrap()
+            .len(),
+        2
+    );
+    let mut defer_queue = Queue::new(&rules, &identity, "source-cx043", 7, &party);
+    assert_eq!(
+        to_json(&defer_queue.finalize(&award_outcome("genesis-exhaust-defer", 20), &FixedDigest)),
+        json(r#"{"ok":true}"#)
+    );
+    let guard = defer_queue.roster().get(&"guard".to_string()).unwrap();
+    assert_eq!(guard.get("level").and_then(OrderedValue::as_i64), Some(0));
+    assert_eq!(
+        guard
+            .get("upgrades")
+            .and_then(OrderedValue::as_array)
+            .unwrap()
+            .len(),
+        1
     );
 }
 

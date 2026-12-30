@@ -288,8 +288,9 @@ func _historical_save() -> void:
 		"resolved roster matches base writer"
 	)
 	var resumed := Run.new()
-	check(resumed.restore(ready_save).ok, "base resolved save restores")
-	if not resumed.restore(ready_save).ok:
+	var restored_ready: Dictionary = resumed.restore(ready_save)
+	check(restored_ready.ok, "base resolved save restores")
+	if not restored_ready.ok:
 		return
 	var next: Dictionary = resumed.fight()
 	check(next.ok, "resumed next encounter")

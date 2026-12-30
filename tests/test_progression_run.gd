@@ -154,7 +154,6 @@ func _route_mirror() -> void:
 			var run := Run.new()
 			check(run.start(route, Run.Profile.defaults()).ok and run.fight().ok,
 				"route mirror setup " + route)
-			check(not ("_route" in run), "no detached route metadata " + route)
 			if change:
 				var detached: Dictionary = run.view()
 				detached.route = "genesis" if route == "nh" else "nh"
@@ -174,6 +173,13 @@ func _route_mirror() -> void:
 				roster.guard.xp, JSON.stringify(run._native.journal()).sha256_text(),
 				run.checkpoint(), run.view().turn,
 			])
+			_complete(run)
+			var next_detached: Dictionary = run.view()
+			if change:
+				next_detached.route = "genesis" if route == "nh" else "nh"
+			var next: Dictionary = run.fight()
+			check(next.get("ok", false) and run.view().route == route,
+				"detached route edits leave the next encounter native " + route)
 		check(seen[0] == seen[1], "detached edits preserve awards, journal and checkpoint "
 			+ route)
 

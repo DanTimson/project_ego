@@ -66,6 +66,7 @@ locally. Use BLOCKED when a shared invariant or missing dependency stops all wor
 | CX-041 | `GOVERNANCE_HARDENING` | Selective oracle retirement and execution consolidation | Daniel Timson | `DONE` | CX-040; DELIB-0008 §7 and §9; owner validation |
 | CX-042 | `SPEC_IMPLEMENTATION` | Native tactical simulation ownership | Daniel Timson | `DONE` | CX-040, CX-041, DELIB-0009 |
 | CX-043 | `SPEC_IMPLEMENTATION` | Native campaign and progression simulation ownership | Daniel Timson | `DONE` | CX-042, DELIB-0009; independent corrective review, standing gates, package pair and owner smoke |
+| CX-044 | `NON_SEMANTIC_TOOLING` | Test quality and verification robustness | Daniel Timson | `DONE` | CX-043; empirical test strengthening, controlled consolidation, independent acceptance and retained testing methodology |
 
 Active task contracts (including CX-005–007) live in `docs/codex/tasks/`. Completed
 contracts (CX-001–004 and CX-008–040) are Git-only and retrievable at
