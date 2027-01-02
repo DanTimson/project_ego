@@ -37,6 +37,7 @@ review handoffs have been relocated; do not blanket-move the evidence corpus.
 
 | Document | Responsibility |
 |---|---|
+| [Gameplay design research](design/README.md) | Slices 01–05, owner discussions through Q131, evidence gaps and comparisons; not an implementation specification |
 | [Progression policy](reference/PROGRESSION_POLICY.md) | Owner-approved evidence and interaction policy |
 | [FORMULAS.md](FORMULAS.md) | Quantitative mechanics and ordering; scope matters |
 | [LEGACY_RNG.md](LEGACY_RNG.md) | Recovered RNG specification and vectors |

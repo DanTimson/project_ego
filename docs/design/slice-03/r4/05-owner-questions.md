@@ -1,0 +1,19 @@
+# 05 · R4 owner questions — REVIEW
+
+Start with **80–82**. These concern original EGO gameplay. The [reference uncertainties](unresolved-evidence.md) are separate. No change to Q28's variable ownership, Q32's immediate choice at completion or Q75's self-contained events is assumed.
+
+80. **Can one expedition finish another's work?** For a faction promise to close a gate, the envoy is dead but recoverable. A second hero destroys the gate. May that hero report immediately, must the envoy return, or will proof in the ruler's possession suffice? If the same opponent also satisfies a personal commission, should that count require the commissioned hero to have fought? The difference determines whether rescue or a second expedition is useful. Abandonment already forfeits hero-bound progress. ([03](03-quest-lifecycles-and-participants.md), /9 and /59)
+
+81. **What does cancellation give up?** If accepting an alliance task creates a dangerous but lucrative site, should taking the same offer again point back to the original unfinished site, generate another expedition, or cease to be possible once the first target falls? A repeatable expedition can reward exploration but also make never reporting more lucrative than the alliance. Consider cancellation after the site appears separately from cancellation before it exists. (03, N `tips` #quests)
+
+82. **Can a ruler spoil a bargain already earned in the field?** Suppose the hero has met the objective but not yet returned when the ruler makes an incompatible alliance. Should fulfilling the work protect a right to compensation, or can the giver repudiate the entire deal? If the latter, should the intervening treaty warn of the specific outstanding promise? This needn't change compatibility's single alliance or create an option to defer a completed reward. (03, /3 versus /2 and /59)
+
+83. **Which commitment must be disclosed at acceptance?** Should an artisan have to mention that a further fee will be due before sending the hero to search, even if the price isn't fixed? If a ruler pays a ransom, should the possibility that the enemy keeps the money and attacks be explicit without showing odds? A surprise in the result and a surprise about what the player was buying have different costs. ([02](02-encounters-choices-and-consequences.md), /1549 and /642; 03, /44)
+
+84. **Who gets the discovery decision when nobody is there?** Passive exploration finds a lair with an opportunity normally offered only on discovery. Should a later qualified hero get the encounter on the first visit, or can the opportunity move on before anyone arrives? In the latter case, is the warning enough to justify diverting a hero? Discovery and continued exploration regardless of refusal already stand. (02, N site /98; Q42/50/73)
+
+85. **What does early victory prevent?** If the hero captures the very creature due to attack a village, should that settle the warning, or can the announced danger instead concern a wider pack that still threatens the village? What confirmation should the hunter get before moving away? This concerns the hunt's own promise, not cancellation of independent incidents. (02, /1309–11 and /1454)
+
+86. **Optional — who can act on a dated public warning?** The inhabitants predict a fire attack in five turns. If they change rulers before then, should they repeat the warning with the remaining time, or must the newcomer investigate? This is about what residents can tell a successor **if the danger remains**, not access to the former ruler's log or a common transfer rule. ([04](04-time-information-and-continuity.md), /1132)
+
+Defer detailed divination, intervention timing and reroll terms; none is needed to distinguish a quoted fee, an interrupted promise or a known date. The wider interface comparison remains a separate later pass.

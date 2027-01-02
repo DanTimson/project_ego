@@ -1,0 +1,17 @@
+# 05 · Questions for the owner, starting at 65
+
+For general EGO, not a request to recall reference rules. The first three affect how permanent investments are valued. The remainder can be answered independently. [Decision cases](04-mechanic-relationships-and-continuity.md) · [Evidence gaps, not owner questions](unresolved-evidence.md)
+
+65. **How hard should a school choice close later paths?** When two different fourth schools both qualify for a fort, should a valuable follow-up such as recruit training require an exact earlier pair, or accept alternative schools with similar functions? Exact pairs reward advance planning; alternatives protect a player who adapted to local material shortages. In the exact-pair case, should committing the last place explicitly flag lost known branches? Permanence and inspectable history already stand. (01, /39 and /61)
+
+66. **Which services travel with a retained building?** If the new ruler could not build an inherited outpost or warehouse, should it immediately provide local access to that ruler's own recruits or treasury, or wait for the missing capital support? This changes the value of a foothold. Explicit ongoing effects already follow the current ruler under Q60; the question concerns services without that explicit condition. (02, /5 and /19)
+
+67. **What can a full province still improve?** After an exceptional grant or loss of bonus capacity, should upgrades of existing lines remain possible while new foundations are blocked? If another ordinary place later opens, should an exceptional building count against it or remain outside the allowance? The former makes accepting a gift affect later plans; the latter preserves choice. Neither option removes a building. (02, clinic and inn cases; Q61)
+
+68. **Who gets recruit training?** Should an experienced tavern hire or a troop obtained from a site or scroll also receive the capital's starting experience, or should that distinguish ordinary trained recruits? Applying it broadly rewards infrastructure regardless of route; limiting it can make ordinary recruiting competitive against rare veterans. This is about new entrants, not changing existing troops. (03, /48 and /61; Q24)
+
+69. **What does a hiring scroll secure?** Once acquired, can it reinforce an eligible hero in the field after access to its supplier is lost, or must the ruler still have that capability at redemption? Should a found scroll differ from a purchased one? A guaranteed portable hire makes preparation valuable; continued dependence keeps supply lines important. Neither option relaxes slot eligibility or assumes reverse conversion. (03, N /45 and /271)
+
+70. **Optional — who bears the risk of a paid introduction?** At a site charging to reach a hiring list, should the player be able to check for a compatible place before paying, or can the fee buy information even if nobody can join? If a local garrison has room but the hero does not, may the hire go there directly? This can prevent a wasted visit but also changes how much the hero's own command matters. (03, N site /66)
+
+71. **Optional — which way out for a veteran?** If retaining the N-style paid dismissal exception, should a veteran have to reach a qualifying castle garrison, or can an ordinary provincial garrison arrange the same settlement? Returning home makes logistics matter; local settlement can free scarce places quickly. This is not a proposed general resale right. (03, N M#inner_buildings; Q36)
